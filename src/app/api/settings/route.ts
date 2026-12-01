@@ -1,0 +1,51 @@
+import { handleRouteError, readBody } from "@/lib/api";
+import { getApiUser, unauthorized } from "@/lib/auth";
+import { isSupportedGeo } from "@/lib/countries";
+import { CONTENT_TYPES } from "@/lib/settings";
+import { getStore } from "@/lib/store";
+import type { ContentType, UserSettings } from "@/lib/types";
+
+export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  try {
+    const user = await getApiUser(request);
+    if (!user) return unauthorized();
+    return Response.json({ settings: await getStore().getSettings(user.uid) });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const user = await getApiUser(request);
+    if (!user) return unauthorized();
+
+    const body = await readBody<Partial<UserSettings>>(request);
+    if (!body) return Response.json({ error: "Invalid body." }, { status: 400 });
+
+    const store = getStore();
+    const current = await store.getSettings(user.uid);
+
+    const contentType = CONTENT_TYPES.find((item) => item.value === body.defaultContentType)?.value;
+
+    const next: UserSettings = {
+      ...current,
+      defaultGeo: body.defaultGeo && isSupportedGeo(body.defaultGeo) ? body.defaultGeo.toUpperCase() : current.defaultGeo,
+      defaultLanguage: body.defaultLanguage?.slice(0, 40) || current.defaultLanguage,
+      defaultTone: body.defaultTone?.slice(0, 40) || current.defaultTone,
+      defaultAudience: body.defaultAudience?.slice(0, 80) || current.defaultAudience,
+      defaultContentType: (contentType as ContentType | undefined) ?? current.defaultContentType,
+      emailAlerts: typeof body.emailAlerts === "boolean" ? body.emailAlerts : current.emailAlerts,
+      weeklyDigest: typeof body.weeklyDigest === "boolean" ? body.weeklyDigest : current.weeklyDigest,
+      timezone: body.timezone?.slice(0, 60) || current.timezone,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await store.saveSettings(next);
+    return Response.json({ settings: next });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}

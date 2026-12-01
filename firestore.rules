@@ -1,0 +1,109 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    // ---- Shared market data -------------------------------------------------
+    // Written only by the server (Admin SDK bypasses rules), readable by any
+    // signed-in user. Clients can never mutate shared trend data.
+    match /trends/{trendId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /trendSnapshots/{snapshotId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /collectionRuns/{runId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /geoSummaries/{geo} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /metrics/{metricId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /contentIdeas/{ideaId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ---- User-owned data ----------------------------------------------------
+    match /savedTrends/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /savedTitles/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /titleSets/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /insights/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /alerts/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /notifications/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /customCategories/{docId} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && isOwner(request.resource.data.userId);
+    }
+
+    match /settings/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /usage/{usageId} {
+      allow read: if isOwner(resource.data.userId);
+      allow write: if false;
+    }
+
+    // Per-user Gemini keys are server-only: clients can never read or write
+    // them, even as the owner. Saving goes through the authenticated API.
+    match /aiCredentials/{userId} {
+      allow read, write: if false;
+    }
+
+    // Deny anything not explicitly allowed above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
