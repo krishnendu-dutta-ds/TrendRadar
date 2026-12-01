@@ -6,10 +6,12 @@ import { CountrySelect } from "@/components/shared/country-select";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { SearchField } from "@/components/shared/search-field";
+import { TrendCategoryFilter } from "@/components/trends/trend-category-filter";
 import { TrendTable } from "@/components/trends/trend-table";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
+import { isSystemCategory } from "@/lib/categories";
 import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
 import { getDashboardData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
@@ -21,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function TrendsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ geo?: string; search?: string }>;
+  searchParams: Promise<{ geo?: string; search?: string; category?: string }>;
 }) {
   const user = await requireUser("/trends");
   const params = await searchParams;
@@ -31,13 +33,16 @@ export default async function TrendsPage({
 
   const data = await getDashboardData({ userId: user.uid, geo, days: 1 });
   const search = params.search?.trim().toLowerCase() ?? "";
-  const trends = search
-    ? data.trends.filter(
-        (trend) =>
-          trend.normalizedQuery.includes(search) ||
-          trend.news.some((item) => item.title.toLowerCase().includes(search)),
-      )
-    : data.trends;
+  const category = params.category && isSystemCategory(params.category) ? params.category : "all";
+  const trends = data.trends.filter((trend) => {
+    const matchesSearch =
+      !search ||
+      trend.normalizedQuery.includes(search) ||
+      trend.news.some((item) => item.title.toLowerCase().includes(search));
+    const matchesCategory = category === "all" || trend.category === category;
+    return matchesSearch && matchesCategory;
+  });
+  const hasFilters = Boolean(search) || category !== "all";
 
   return (
     <div className="space-y-6">
@@ -47,6 +52,7 @@ export default async function TrendsPage({
         actions={
           <>
             <SearchField className="w-full sm:w-[220px]" />
+            <TrendCategoryFilter value={category} />
             <CountrySelect value={geo} />
             <CollectButton geo={geo} />
           </>
@@ -98,10 +104,10 @@ export default async function TrendsPage({
       {trends.length === 0 ? (
         <EmptyState
           icon={Flame}
-          title={search ? "No keywords match that search" : "No trends stored for today"}
+          title={hasFilters ? "No keywords match these filters" : "No trends stored for today"}
           description={
-            search
-              ? "Try a broader search term, or clear the search to see the full ranked list."
+            hasFilters
+              ? "Try a different category or search term, or clear the filters to see the full ranked list."
               : "Run a collection to fetch the current trending list. If the source is unavailable the attempt is logged and retried later."
           }
           action={<CollectButton geo={geo} />}
