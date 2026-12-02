@@ -57,7 +57,7 @@ export function DailyIdeasPreview({ ideas, configured }: { ideas: ContentIdea[];
           description={
             configured
               ? "The daily job prepares five titles for each of the top 20 eligible keywords. You can also trigger it manually from the AI Insights page."
-              : "Add GEMINI_API_KEY to generate daily content ideas. Until then TrendRadar shows collected trends only."
+              : "AI generation is unavailable right now. Until it recovers TrendRadar shows collected trends only."
           }
           action={
             <Link href="/content-ideas" className="text-xs font-medium text-brand-600 hover:underline">

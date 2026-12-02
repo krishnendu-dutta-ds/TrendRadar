@@ -1,6 +1,6 @@
 import { CONTENT_TYPES } from "@/lib/settings";
 import type { ContentType, GeneratedTitle } from "@/lib/types";
-import { AiRequestError, generateJson, getLocalAiModel, isLocalAiProvider, mapWithConcurrency } from "./gemini";
+import { AiRequestError, generateJson, mapWithConcurrency } from "./provider";
 
 export interface TitleRequest {
   keyword: string;
@@ -86,11 +86,10 @@ export async function generateYoutubeSeoPack(
     language: string;
     tone: string;
   },
-  apiKey?: string | null,
+  modelId?: string | null,
   reviewLocally = false,
 ): Promise<YoutubeSeoPack> {
   const generated = await generateJson<unknown>({
-    provider: "gemini",
     system: `You are a YouTube SEO editor. Create accurate, useful metadata for the exact video title supplied.
 Do not claim that metadata guarantees views, virality, or a particular search position.
 Do not add country-specific details unless present in the keyword or title. Return only valid JSON.`,
@@ -111,14 +110,13 @@ Return JSON:
 }`,
     temperature: 0.65,
     maxOutputTokens: 700,
-    apiKey,
+    model: modelId,
   });
 
   let data = generated.data;
   let model = generated.model;
   if (reviewLocally) {
     const review = await generateJson<unknown>({
-      provider: "local",
       system: "Review and improve YouTube metadata for clarity, search relevance, and viewer appeal. Preserve truthfulness and the selected title. Return only valid JSON.",
       prompt: `Improve this YouTube publishing pack for the exact selected title and main keyword. Preserve the title's meaning, avoid keyword stuffing, and do not claim guaranteed views or ranking.
 Keyword: "${input.keyword}"
@@ -130,9 +128,10 @@ Return the complete revised object with this exact shape:
 {"description":"...","tags":["8-12 concise plain search phrases"],"hashtags":["3-5 relevant hashtags beginning with #"],"openingHook":"a compelling 1-2 sentence spoken hook"}`,
       temperature: 0.35,
       maxOutputTokens: 700,
+      model: modelId,
     });
     data = review.data;
-    model = `${generated.model} + ${getLocalAiModel()}`;
+    model = review.model;
   }
 
   if (!data || typeof data !== "object") {
@@ -176,7 +175,7 @@ function isValidContentType(value: unknown): value is ContentType {
 
 function normalize(raw: unknown, request: TitleRequest): Omit<TitleResult, "model"> {
   if (!raw || typeof raw !== "object") {
-    throw new AiRequestError("Gemini returned an unexpected response shape.");
+    throw new AiRequestError("The local model returned an unexpected response shape.");
   }
   const payload = raw as Record<string, unknown>;
   const rawTitles = Array.isArray(payload.titles) ? payload.titles : [];
@@ -199,7 +198,7 @@ function normalize(raw: unknown, request: TitleRequest): Omit<TitleResult, "mode
     .slice(0, 10);
 
   if (titles.length === 0) {
-    throw new AiRequestError("Gemini did not return any usable titles. Try regenerating.");
+    throw new AiRequestError("The local model did not return any usable titles. Try regenerating.");
   }
 
   return {
@@ -211,14 +210,13 @@ function normalize(raw: unknown, request: TitleRequest): Omit<TitleResult, "mode
   };
 }
 
-export async function generateTitles(request: TitleRequest, apiKey?: string | null): Promise<TitleResult> {
+export async function generateTitles(request: TitleRequest, model?: string | null): Promise<TitleResult> {
   const first = await generateJson<unknown>({
-    provider: "gemini",
     system: SYSTEM,
     prompt: titlePrompt(request),
     temperature: 0.8,
     maxOutputTokens: 2048,
-    apiKey,
+    model,
   });
 
   let result = normalize(first.data, request);
@@ -227,12 +225,11 @@ export async function generateTitles(request: TitleRequest, apiKey?: string | nu
     const missing = 10 - result.titles.length;
     const existingTitles = result.titles.map((title) => `- ${title.text}`).join("\n");
     const retry = await generateJson<unknown>({
-      provider: "gemini",
       system: SYSTEM,
       prompt: `${titlePrompt(request)}\n\nReturn exactly ${missing} additional distinct titles as JSON. Do not repeat or closely rephrase these existing titles:\n${existingTitles}\nReturn only the titles array; no other fields are needed.`,
       temperature: 0.9,
       maxOutputTokens: 768,
-      apiKey,
+      model,
     });
     const second = normalize(retry.data, request);
     const seen = new Set(result.titles.map((title) => title.text.toLowerCase()));
@@ -247,7 +244,6 @@ export async function generateTitles(request: TitleRequest, apiKey?: string | nu
   }
 
   const review = await generateJson<unknown>({
-    provider: "local",
     system: "You are a YouTube title editor. Improve titles for clarity, specificity, and honest viewer appeal. Never invent claims. Return only valid JSON.",
     prompt: `Review these YouTube title suggestions for the keyword "${request.keyword}" and improve wording for search relevance and viewer interest. Keep them accurate, non-misleading, under 70 characters where possible, and internationally applicable unless the keyword itself specifies a place. Keep exactly ${result.titles.length} distinct options and preserve their intended meaning.
 Titles:
@@ -272,7 +268,7 @@ Return only JSON in this shape:
     titles: result.titles.map((title, index) => ({ ...title, text: reviewedTitles[index] })),
   };
 
-  return { ...result, model: `${first.model} + ${getLocalAiModel()}` };
+  return { ...result, model: first.model };
 }
 
 /** Generates daily content ideas (5 titles) for many keywords with concurrency. */
@@ -336,7 +332,7 @@ function normalizeIdea(raw: unknown): Omit<IdeaResult, "model"> {
     .filter((entry): entry is IdeaResult["titles"][number] => entry !== null);
 
   if (titles.length === 0 || !asString(payload.opportunity)) {
-    throw new AiRequestError("Gemini did not return a usable content idea.");
+    throw new AiRequestError("The local model did not return a usable content idea.");
   }
 
   return {
@@ -346,29 +342,29 @@ function normalizeIdea(raw: unknown): Omit<IdeaResult, "model"> {
   };
 }
 
-export async function generateContentIdea(request: IdeaRequest, apiKey?: string | null): Promise<IdeaResult> {
-  const { data, model } = await generateJson<unknown>({
+export async function generateContentIdea(request: IdeaRequest, model?: string | null): Promise<IdeaResult> {
+  const { data, model: usedModel } = await generateJson<unknown>({
     system: IDEA_SYSTEM,
     prompt: ideaPrompt(request),
     temperature: 0.75,
     maxOutputTokens: 1024,
-    apiKey,
+    model,
   });
-  return { ...normalizeIdea(data), model };
+  return { ...normalizeIdea(data), model: usedModel };
 }
 
 /** Generates ideas for a batch of keywords with bounded concurrency. */
 export async function generateIdeasBatch(
   requests: IdeaRequest[],
   concurrency = 3,
-  apiKey?: string | null,
+  model?: string | null,
 ): Promise<{ results: { request: IdeaRequest; result: IdeaResult }[]; errors: string[] }> {
   const errors: string[] = [];
   const results: { request: IdeaRequest; result: IdeaResult }[] = [];
 
   await mapWithConcurrency(requests, concurrency, async (request) => {
     try {
-      const result = await generateContentIdea(request, apiKey);
+      const result = await generateContentIdea(request, model);
       results.push({ request, result });
     } catch (error) {
       errors.push(`${request.keyword}: ${error instanceof Error ? error.message : "unknown error"}`);

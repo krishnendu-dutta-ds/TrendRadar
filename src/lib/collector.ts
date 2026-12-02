@@ -9,6 +9,8 @@ import type {
   CollectionRun,
   CollectionSnapshot,
   DailyMetrics,
+  DailyTop,
+  DailyTopItem,
   GeoSummary,
   Trend,
   TrendPoint,
@@ -17,6 +19,7 @@ import { normalizeQuery, sanitizeDocId, trendDocId } from "@/lib/utils";
 
 const MAX_SNAPSHOTS_PER_TREND = 240;
 const MAX_ATTEMPTS = 3;
+const DAILY_TOP_LIMIT = 20;
 
 export interface CollectGeoResult {
   run: CollectionRun;
@@ -240,6 +243,45 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
     updatedAt: collectedAt,
   };
   await store.saveMetrics(metrics);
+
+  // Date-wise top searches: merge this hourly collection into today's document
+  // so the day keeps the best rank each keyword reached.
+  const previousTop = await store.getDailyTop(geo, date);
+  const merged = new Map<string, DailyTopItem>();
+  for (const item of previousTop?.items ?? []) merged.set(item.trendId, item);
+
+  for (const trend of savedTrends) {
+    const current = merged.get(trend.id);
+    merged.set(trend.id, {
+      query: trend.query,
+      trendId: trend.id,
+      category: trend.category,
+      status: trend.status,
+      bestRank: Math.min(current?.bestRank ?? trend.rank, trend.rank),
+      lastRank: trend.rank,
+      approxTraffic: trend.approxTraffic ?? current?.approxTraffic ?? null,
+      approxTrafficLabel: trend.approxTrafficLabel ?? current?.approxTrafficLabel ?? null,
+      observations: (current?.observations ?? 0) + 1,
+      firstSeenAt: current?.firstSeenAt ?? collectedAt,
+      lastSeenAt: collectedAt,
+    });
+  }
+
+  const dailyTopItems = [...merged.values()]
+    .sort((a, b) => a.bestRank - b.bestRank || a.lastRank - b.lastRank)
+    .slice(0, DAILY_TOP_LIMIT);
+
+  const dailyTop: DailyTop = {
+    id: `${geo}_${date}`,
+    geo,
+    country: countryName(geo),
+    date,
+    hours: [...new Set([...(previousTop?.hours ?? []), hour])].sort((a, b) => a - b),
+    itemCount: dailyTopItems.length,
+    items: dailyTopItems,
+    updatedAt: collectedAt,
+  };
+  await store.saveDailyTop(dailyTop);
 
   const run: CollectionRun = {
     id: sanitizeDocId(`${providerResult.provider}_${geo}_${collectedAt}`),

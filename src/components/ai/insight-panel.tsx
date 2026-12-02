@@ -59,12 +59,10 @@ export function InsightPanel({
     return (
       <Alert variant="warning">
         <Brain />
-        <AlertTitle>AI analysis needs a configured provider</AlertTitle>
+        <AlertTitle>AI analysis is unavailable</AlertTitle>
         <AlertDescription>
-          Add your key in <strong>Settings → Gemini API key</strong> (or set{" "}
-          <code className="rounded bg-white/70 px-1">GEMINI_API_KEY</code> on the server) to generate an
-          explanation of why &ldquo;{keyword}&rdquo; is trending. TrendRadar never fabricates AI analysis
-          locally.
+          The local model could not be started, so no explanation of why &ldquo;{keyword}&rdquo; is trending can be
+          generated yet. TrendRadar never fabricates AI analysis.
         </AlertDescription>
       </Alert>
     );

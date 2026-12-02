@@ -1,6 +1,5 @@
 import { generateYoutubeSeoPack } from "@/lib/ai/titles";
-import { AiNotConfiguredError, resolveGeminiKey } from "@/lib/ai/gemini";
-import { consumeHostedQuota } from "@/lib/ai/quota";
+import { resolveLocalModel } from "@/lib/ai/provider";
 import { getApiUser, unauthorized } from "@/lib/auth";
 import { handleRouteError, jsonError, readBody } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
@@ -32,10 +31,7 @@ export async function POST(request: Request) {
     const limited = rateLimit(`youtube-seo-pack:${user.uid}`, 5, 60_000);
     if (!limited.ok) return jsonError("You are generating SEO packs too quickly. Wait a moment.", 429);
 
-    const apiKey = await resolveGeminiKey(user.uid);
-    if (!apiKey) throw new AiNotConfiguredError();
-
-    await consumeHostedQuota(user.uid);
+    const model = await resolveLocalModel(user.uid);
     const pack = await generateYoutubeSeoPack(
       {
         keyword,
@@ -44,7 +40,7 @@ export async function POST(request: Request) {
         language: body?.language?.trim() || "English",
         tone: body?.tone?.trim() || "Professional",
       },
-      apiKey,
+      model,
       true,
     );
 

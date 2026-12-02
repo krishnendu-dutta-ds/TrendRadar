@@ -1,4 +1,4 @@
-import { AiNotConfiguredError, AiQuotaError, AiRequestError } from "@/lib/ai/gemini";
+import { AiRequestError } from "@/lib/ai/provider";
 
 export function jsonError(message: string, status = 400) {
   return Response.json({ error: message }, { status });
@@ -14,17 +14,10 @@ export async function readBody<T>(request: Request): Promise<T | null> {
 
 /** Maps domain errors to safe HTTP responses without leaking internals. */
 export function handleRouteError(error: unknown): Response {
-  if (error instanceof AiNotConfiguredError) {
-    return jsonError(error.message, 503);
-  }
-  if (error instanceof AiQuotaError) {
-    return jsonError(error.message, 429);
-  }
   if (error instanceof AiRequestError) {
-    if (error.status === 400 || error.status === 401 || error.status === 403) {
-      return jsonError(error.message, 400);
-    }
-    return jsonError(error.message, error.status === 429 ? 429 : 502);
+    if (error.status === 503) return jsonError(error.message, 503);
+    if (error.status === 400) return jsonError(error.message, 400);
+    return jsonError(error.message, 502);
   }
   const message = error instanceof Error ? error.message : "Unexpected server error.";
   console.error("[api]", message);

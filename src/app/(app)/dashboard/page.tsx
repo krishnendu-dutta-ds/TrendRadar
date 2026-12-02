@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Flame, Globe, Lightbulb, Radar, Sparkles, TrendingUp, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Flame, Globe, Lightbulb, Radar, Sparkles, Target, TrendingUp, Zap } from "lucide-react";
 
 import { ActivityChart } from "@/components/charts/activity-chart";
 import { CategoryChart } from "@/components/charts/category-chart";
@@ -15,9 +15,10 @@ import { RangeSelect } from "@/components/shared/range-select";
 import { SearchField } from "@/components/shared/search-field";
 import { TrendTable } from "@/components/trends/trend-table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { hasAiAccess } from "@/lib/ai/gemini";
+import { hasAiAccess } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
 import { getDashboardData } from "@/lib/data/queries";
@@ -145,7 +146,7 @@ export default async function DashboardPage({
               hint={
                   aiConfigured
                     ? "Content ideas generated for today, each with five titles."
-                    : "Add a Gemini API key in Settings to generate daily opportunities."
+                    : "Add a model id in Settings to generate daily opportunities."
                 }
               icon={Sparkles}
               tone="violet"
@@ -250,6 +251,116 @@ export default async function DashboardPage({
                 limit={10}
                 showCountry={false}
               />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex-row items-start justify-between space-y-0">
+              <div className="flex items-start gap-2">
+                <span className="mt-0.5 grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">
+                  <Target className="h-4 w-4" />
+                </span>
+                <div>
+                  <CardTitle>Daily top searches and next-day movers</CardTitle>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Stored date-wise from hourly collections; the projection uses position, consistency and
+                    rank change. It is not a Google forecast.
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-500">
+                {data.dailyTop
+                  ? `${data.dailyTop.hours.length} hourly collection${data.dailyTop.hours.length === 1 ? "" : "s"} today`
+                  : "No collection today"}
+              </span>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Top searches today
+                  </p>
+                  {data.dailyTop && data.dailyTop.items.length > 0 ? (
+                    <ol className="mt-2 space-y-1.5">
+                      {data.dailyTop.items.slice(0, 6).map((item) => (
+                        <li key={item.trendId} className="flex items-center gap-2 text-xs">
+                          <span className="w-6 shrink-0 text-right font-mono text-[11px] text-slate-400">
+                            #{item.bestRank}
+                          </span>
+                          <Link
+                            href={`/explore/${encodeURIComponent(item.trendId)}`}
+                            className="min-w-0 flex-1 truncate font-medium text-slate-800 hover:text-brand-600"
+                          >
+                            {item.query}
+                          </Link>
+                          <span className="shrink-0 text-[10px] text-slate-400">
+                            {item.observations}/{data.dailyTop?.hours.length ?? 0} hours
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+                      No top searches stored for today yet. Run a collection; the hourly job keeps this list
+                      up to date.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Projected next-day movers
+                  </p>
+                  {data.projections.insufficientData ? (
+                    <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+                      A projection needs at least two stored collection days. Today&apos;s searches are already
+                      stored hourly; once an earlier day exists, TrendRadar ranks likely movers from position,
+                      consistency and rank change.
+                    </p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {data.projections.items.slice(0, 5).map((item) => (
+                        <li
+                          key={item.trendId}
+                          className="rounded-lg border border-border/70 px-2.5 py-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="grid h-5 w-5 shrink-0 place-items-center rounded bg-slate-100 text-[10px] font-semibold text-slate-600">
+                              {item.score}
+                            </span>
+                            <p className="min-w-0 flex-1 truncate text-xs font-medium text-slate-900">
+                              {item.query}
+                            </p>
+                            <Badge
+                              variant={
+                                item.confidence === "high"
+                                  ? "success"
+                                  : item.confidence === "medium"
+                                    ? "muted"
+                                    : "warning"
+                              }
+                            >
+                              {item.confidence}
+                            </Badge>
+                            <Button asChild variant="ghost" size="sm" className="h-6 gap-1 px-1.5 text-[10px] text-brand-600">
+                              <Link
+                                href={`/ai-titles?keyword=${encodeURIComponent(item.query)}&trendId=${encodeURIComponent(item.trendId)}`}
+                              >
+                                Titles
+                                <ArrowUpRight className="h-3 w-3" />
+                              </Link>
+                            </Button>
+                          </div>
+                          <p className="mt-1 pl-7 text-[10px] leading-relaxed text-slate-400">{item.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-2 text-[10px] leading-relaxed text-slate-400">
+                    {data.projections.basis.method}
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
 

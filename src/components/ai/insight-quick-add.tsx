@@ -69,7 +69,7 @@ export function InsightQuickAdd({
         onClick={generate}
         disabled={busy || !configured}
         className="gap-1.5"
-        title={configured ? undefined : "Add GEMINI_API_KEY to enable AI features"}
+        title={configured ? undefined : "Add a local model in Settings to enable AI features"}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         Generate insight

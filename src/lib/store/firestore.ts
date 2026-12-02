@@ -13,6 +13,7 @@ import type {
   ContentIdea,
   CustomCategory,
   DailyMetrics,
+  DailyTop,
   GeoSummary,
   Notification,
   Paginated,
@@ -126,6 +127,25 @@ export class FirestoreStore implements Store {
   async latestMetrics(geo: string): Promise<DailyMetrics | null> {
     const list = await this.listMetrics(geo, 2);
     return list.length > 0 ? list[list.length - 1] : null;
+  }
+
+  async getDailyTop(geo: string, date: string): Promise<DailyTop | null> {
+    const snapshot = await this.col("dailyTop").doc(`${geo}_${date}`).get();
+    return snapshot.exists ? (snapshot.data() as DailyTop) : null;
+  }
+
+  async saveDailyTop(top: DailyTop): Promise<void> {
+    await this.col("dailyTop").doc(top.id).set(top);
+  }
+
+  async listDailyTops(geo: string, days: number): Promise<DailyTop[]> {
+    const ids = lastNDateKeys(days).map((date) => `${geo}_${date}`);
+    if (ids.length === 0) return [];
+    const docs = await this.db.getAll(...ids.map((id) => this.col("dailyTop").doc(id)));
+    return docs
+      .filter((doc) => doc.exists)
+      .map((doc) => doc.data() as DailyTop)
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async listSaved(userId: string): Promise<SavedTrend[]> {
@@ -310,21 +330,21 @@ export class FirestoreStore implements Store {
     return Number(snapshot.data()?.aiRequests ?? 1);
   }
 
-  async getAiKey(userId: string): Promise<string | null> {
-    const snapshot = await this.col("aiCredentials").doc(userId).get();
+  async getAiModel(userId: string): Promise<string | null> {
+    const snapshot = await this.col("aiConfig").doc(userId).get();
     if (!snapshot.exists) return null;
-    const value = snapshot.data()?.geminiApiKey;
+    const value = snapshot.data()?.model;
     return typeof value === "string" && value.trim() ? value.trim() : null;
   }
 
-  async saveAiKey(userId: string, apiKey: string): Promise<void> {
-    await this.col("aiCredentials")
+  async saveAiModel(userId: string, model: string): Promise<void> {
+    await this.col("aiConfig")
       .doc(userId)
-      .set({ userId, geminiApiKey: apiKey, updatedAt: new Date().toISOString() }, { merge: true });
+      .set({ userId, model, provider: "local", updatedAt: new Date().toISOString() }, { merge: true });
   }
 
-  async deleteAiKey(userId: string): Promise<void> {
-    await this.col("aiCredentials").doc(userId).delete();
+  async deleteAiModel(userId: string): Promise<void> {
+    await this.col("aiConfig").doc(userId).delete();
   }
 
   async healthCheck(): Promise<{ ok: boolean; detail: string }> {

@@ -14,6 +14,7 @@ import type {
   ContentIdea,
   CustomCategory,
   DailyMetrics,
+  DailyTop,
   GeoSummary,
   Notification,
   Paginated,
@@ -31,6 +32,7 @@ interface LocalDb {
   runs: CollectionRun[];
   geoSummaries: Record<string, GeoSummary>;
   metrics: Record<string, DailyMetrics>;
+  dailyTop: Record<string, DailyTop>;
   saved: Record<string, SavedTrend>;
   titleSets: TitleSet[];
   savedTitles: Record<string, SavedTitle>;
@@ -40,7 +42,7 @@ interface LocalDb {
   notifications: Notification[];
   settings: Record<string, UserSettings>;
   usage: Record<string, number>;
-  aiKeys: Record<string, string>;
+  aiModels: Record<string, string>;
   customCategories: Record<string, CustomCategory>;
 }
 
@@ -55,6 +57,7 @@ function emptyDb(): LocalDb {
     runs: [],
     geoSummaries: {},
     metrics: {},
+    dailyTop: {},
     saved: {},
     titleSets: [],
     savedTitles: {},
@@ -64,7 +67,7 @@ function emptyDb(): LocalDb {
     notifications: [],
     settings: {},
     usage: {},
-    aiKeys: {},
+    aiModels: {},
     customCategories: {},
   };
 }
@@ -219,6 +222,25 @@ export class LocalStore implements Store {
     const db = await this.load();
     const today = utcDateKey();
     return db.metrics[`${geo}_${today}`] ?? null;
+  }
+
+  async getDailyTop(geo: string, date: string): Promise<DailyTop | null> {
+    const db = await this.load();
+    return db.dailyTop[`${geo}_${date}`] ?? null;
+  }
+
+  async saveDailyTop(top: DailyTop): Promise<void> {
+    await this.mutate((db) => {
+      db.dailyTop[top.id] = top;
+    });
+  }
+
+  async listDailyTops(geo: string, days: number): Promise<DailyTop[]> {
+    const db = await this.load();
+    const keys = new Set(lastNDateKeys(days));
+    return Object.values(db.dailyTop)
+      .filter((top) => top.geo === geo && keys.has(top.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
   }
 
   async listSaved(userId: string): Promise<SavedTrend[]> {
@@ -407,20 +429,20 @@ export class LocalStore implements Store {
     });
   }
 
-  async getAiKey(userId: string): Promise<string | null> {
+  async getAiModel(userId: string): Promise<string | null> {
     const db = await this.load();
-    return db.aiKeys[userId] ?? null;
+    return db.aiModels[userId] ?? null;
   }
 
-  async saveAiKey(userId: string, apiKey: string): Promise<void> {
+  async saveAiModel(userId: string, model: string): Promise<void> {
     await this.mutate((db) => {
-      db.aiKeys[userId] = apiKey;
+      db.aiModels[userId] = model;
     });
   }
 
-  async deleteAiKey(userId: string): Promise<void> {
+  async deleteAiModel(userId: string): Promise<void> {
     await this.mutate((db) => {
-      delete db.aiKeys[userId];
+      delete db.aiModels[userId];
     });
   }
 

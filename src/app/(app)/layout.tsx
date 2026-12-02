@@ -2,7 +2,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { DemoBanner } from "@/components/layout/demo-banner";
 import { getQuota } from "@/lib/ai/quota";
-import { isLocalAiProvider } from "@/lib/ai/gemini";
+import { isLocalAiProvider } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { getStore, isDemoMode } from "@/lib/store";
 

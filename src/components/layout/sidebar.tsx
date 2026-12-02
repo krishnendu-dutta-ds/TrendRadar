@@ -6,7 +6,6 @@ import { PanelLeftClose, PanelLeft, Radar } from "lucide-react";
 
 import { NavList } from "@/components/layout/nav-list";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -39,8 +38,6 @@ export function Sidebar({ plan, aiUsed, aiLimit, localModel, email }: SidebarPro
       return next;
     });
   }
-
-  const percent = aiLimit > 0 ? Math.min(100, Math.round((aiUsed / aiLimit) * 100)) : 0;
 
   return (
     <aside
@@ -81,17 +78,14 @@ export function Sidebar({ plan, aiUsed, aiLimit, localModel, email }: SidebarPro
               </Link>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-500">
-              {localModel
-                ? `YouTube Gemini requests: ${aiUsed}/${aiLimit} · local Qwen review`
-                : `Hosted AI requests today: ${aiUsed}/${aiLimit}`}
+              {localModel ? "Local AI · no hosted quota" : `Hosted AI requests today: ${aiUsed}/${aiLimit}`}
             </p>
-            <Progress value={percent} className="mt-2 h-1.5" />
             {email && <p className="mt-2 truncate text-[10px] text-slate-400">{email}</p>}
           </div>
         ) : (
           <div
             className="flex justify-center pb-1"
-            title={localModel ? `YouTube Gemini requests: ${aiUsed}/${aiLimit}; local Qwen review` : `AI requests today: ${aiUsed}/${aiLimit}`}
+            title={localModel ? "Local AI · no hosted quota" : `AI requests today: ${aiUsed}/${aiLimit}`}
           >
             <span className="text-[10px] font-semibold text-slate-400">
               {localModel ? `YT ${aiUsed}/${aiLimit}` : `${aiUsed}/${aiLimit}`}

@@ -2,7 +2,6 @@ import { DEFAULT_GEO, countryName } from "@/lib/countries";
 import { getStore } from "@/lib/store";
 import { utcDateKey } from "@/lib/store/dates";
 import type { ContentIdea, Trend } from "@/lib/types";
-import { isLocalAiProvider } from "./gemini";
 import { retrieveTrendContext } from "./rag";
 import { generateIdeasBatch, type IdeaRequest } from "./titles";
 
@@ -26,11 +25,11 @@ export async function generateDailyContentIdeas(options: {
   date?: string;
   limit?: number;
   force?: boolean;
-  apiKey?: string | null;
+  model?: string | null;
 } = {}): Promise<DailyIdeasResult> {
   const geo = options.geo ?? process.env.TRENDRADAR_IDEA_GEO ?? DEFAULT_GEO;
   const date = options.date ?? utcDateKey();
-  const maxBatchSize = isLocalAiProvider() ? 1 : 20;
+  const maxBatchSize = 1;
   const limit = Math.min(Math.max(options.limit ?? maxBatchSize, 1), maxBatchSize);
   const store = getStore();
 
@@ -62,7 +61,7 @@ export async function generateDailyContentIdeas(options: {
     ],
   }));
 
-  const { results, errors } = await generateIdeasBatch(requests, isLocalAiProvider() ? 1 : 3, options.apiKey);
+  const { results, errors } = await generateIdeasBatch(requests, 1, options.model);
 
   const ideas: ContentIdea[] = results.map(({ request, result }) => {
     const trend = targets.find((item) => item.query === request.keyword);

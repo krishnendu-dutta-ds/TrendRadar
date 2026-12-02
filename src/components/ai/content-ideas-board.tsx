@@ -132,7 +132,7 @@ export function ContentIdeasBoard({
           description={
             configured
               ? "Generate ideas for today's top eligible keywords. Each idea includes five titles, one per channel, and a short opportunity explanation."
-              : "Configure a local Hugging Face model or enable Gemini mode to generate daily content ideas."
+              : "The local model needs a moment before it can generate content ideas."
           }
         />
       ) : (

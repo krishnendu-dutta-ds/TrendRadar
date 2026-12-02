@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { hasAiAccess } from "@/lib/ai/gemini";
+import { hasAiAccess } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { getCategory } from "@/lib/categories";
 import { countryFlag, countryName } from "@/lib/countries";

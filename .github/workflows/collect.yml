@@ -2,10 +2,24 @@ name: Collect trending searches
 
 # Free-tier alternative to Vercel Cron. GitHub schedules can be delayed a few
 # minutes under load; collection is idempotent so overlap is safe.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   APP_URL      e.g. https://your-app.vercel.app  (no trailing slash)
+#   CRON_SECRET  the same value set on Vercel
+# Optional:
+#   VERCEL_PROTECTION_BYPASS  only if the deployment is behind Vercel
+#                             Deployment Protection. Create it in Vercel under
+#                             Project Settings -> Deployment Protection ->
+#                             Protection Bypass for Automation.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
+    inputs:
+      url:
+        description: "Override APP_URL for this manual run (https://...)"
+        required: false
+        type: string
 
 concurrency:
   group: trendradar-collect
@@ -18,15 +32,86 @@ jobs:
     steps:
       - name: Trigger collection
         env:
-          APP_URL: ${{ secrets.APP_URL }}
+          APP_URL: ${{ inputs.url || secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BYPASS: ${{ secrets.VERCEL_PROTECTION_BYPASS }}
         run: |
-          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "APP_URL and CRON_SECRET repository secrets are required." >&2
+          set -u
+
+          missing=""
+          [ -n "${APP_URL:-}" ] || missing="APP_URL"
+          [ -n "${CRON_SECRET:-}" ] || missing="${missing:+$missing, }CRON_SECRET"
+
+          if [ -n "$missing" ]; then
+            settings_url="https://github.com/${{ github.repository }}/settings/secrets/actions"
+            {
+              echo "### Collection is not configured yet"
+              echo ""
+              echo "Missing repository secret: **$missing**"
+              echo ""
+              echo "1. Open $settings_url"
+              echo "2. Add \`APP_URL\` = the deployed URL, e.g. \`https://your-app.vercel.app\`"
+              echo "3. Add \`CRON_SECRET\` = the same value as Vercel -> Project Settings -> Environment Variables"
+              echo ""
+              echo "Hourly collection stays off until both secrets exist."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing repository secrets: $missing. Add them at $settings_url"
             exit 1
           fi
-          curl --fail-with-body --silent --show-error \
-            --retry 3 --retry-delay 5 --max-time 120 \
-            -X POST "$APP_URL/api/cron/collect" \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            -H "Content-Type: application/json"
+
+          # Accept a bare host or a trailing slash so a small typo cannot fail the job.
+          app_url="${APP_URL%/}"
+          case "$app_url" in
+            http://*|https://*) ;;
+            *) app_url="https://$app_url" ;;
+          esac
+
+          echo "Triggering $app_url/api/cron/collect"
+
+          headers=(-H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json")
+          if [ -n "${BYPASS:-}" ]; then
+            headers+=(-H "x-vercel-protection-bypass: $BYPASS")
+          fi
+
+          body_file="$(mktemp)"
+          status="$(
+            curl --silent --show-error --location \
+              --retry 3 --retry-delay 5 --max-time 120 \
+              --output "$body_file" --write-out "%{http_code}" \
+              -X POST "$app_url/api/cron/collect" \
+              "${headers[@]}"
+          )"
+          # curl can print 000 itself on a connection error; keep the last code.
+          status="${status: -3}"
+          [ -n "$status" ] || status="000"
+
+          echo "HTTP $status"
+          cat "$body_file"; echo
+
+          if [ "$status" = "200" ]; then
+            exit 0
+          fi
+
+          case "$status" in
+            000)
+              echo "::error::Could not reach $app_url. Check that APP_URL is the deployed URL and starts with https://."
+              ;;
+            401|403)
+              echo "::error::The deployment rejected the cron secret (HTTP $status)."
+              echo "Confirm CRON_SECRET matches on Vercel and in GitHub, or add"
+              echo "VERCEL_PROTECTION_BYPASS if Deployment Protection is enabled."
+              ;;
+            404)
+              echo "::error::$app_url/api/cron/collect returned 404. Check that the latest deploy is live."
+              ;;
+            405)
+              echo "::error::The endpoint rejected POST (HTTP 405). Redeploy the app so POST /api/cron/collect exists."
+              ;;
+            502)
+              echo "::error::Collection reached Google Trends but no provider succeeded (HTTP 502). See the body above."
+              ;;
+            *)
+              echo "::error::Collection endpoint returned HTTP $status. See the body above."
+              ;;
+          esac
+          exit 1

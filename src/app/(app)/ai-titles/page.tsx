@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getQuota } from "@/lib/ai/quota";
-import { resolveGeminiKey } from "@/lib/ai/gemini";
+import { resolveLocalModel } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { WORLDWIDE_GEO } from "@/lib/countries";
 import { getStore } from "@/lib/store";
@@ -31,25 +31,25 @@ export default async function AiTitlesPage({
 
   const keyword = typeof params.keyword === "string" ? params.keyword.slice(0, 120) : "";
   const trendId = typeof params.trendId === "string" ? params.trendId : null;
-  const aiConfigured = Boolean(await resolveGeminiKey(user.uid));
+  const model = await resolveLocalModel(user.uid);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="AI Title Generator"
         description={
-          "Gemini creates YouTube title ideas; Qwen reviews them locally. Choose a title to generate its description, tags, hashtags, and opening hook."
+          "Your local model writes YouTube title ideas, then reviews them for clarity. Choose a title to generate its description, tags, hashtags, and opening hook."
         }
         actions={
           <Badge variant="muted" className="gap-1">
             <Sparkles className="h-3 w-3" />
-            {aiConfigured ? "Gemini + Qwen review" : "Gemini key required"}
+            {model}
           </Badge>
         }
       />
 
       <TitleGenerator
-        configured={aiConfigured}
+        configured={true}
         localReview={true}
         quota={{ used: quota.used, limit: quota.limit, remaining: quota.remaining }}
         defaults={{

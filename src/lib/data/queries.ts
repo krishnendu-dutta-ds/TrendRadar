@@ -2,11 +2,13 @@ import { ALL_CATEGORIES, getCategory } from "@/lib/categories";
 import { collectionGeos, countryFlag, countryName, DEFAULT_GEO } from "@/lib/countries";
 import { getStore } from "@/lib/store";
 import { utcDateKey } from "@/lib/store/dates";
+import { computeProjections, type ProjectionResult } from "@/lib/prediction";
 import { buildActivitySeries, categoryDistribution, isHotStatus, type ActivityPoint } from "@/lib/trend-analysis";
 import type {
   CollectionRun,
   CollectionSnapshot,
   ContentIdea,
+  DailyTop,
   GeoSummary,
   SavedTrend,
   Trend,
@@ -38,6 +40,8 @@ export interface DashboardData {
   ideaTitleCounts: Record<string, number>;
   ideasToday: ContentIdea[];
   savedTrendIds: string[];
+  dailyTop: DailyTop | null;
+  projections: ProjectionResult;
   hasData: boolean;
 }
 
@@ -55,15 +59,19 @@ export async function getDashboardData(options: {
   const since = isoDaysAgo(days);
   const store = getStore();
 
-  const [page, metrics, ideasToday, summaries, latestSnapshot, runs, saved] = await Promise.all([
-    store.listTrends({ geo, since, sort: "rank", limit: 200 }),
-    store.listMetrics(geo, days),
-    store.listContentIdeas({ date: utcDateKey(), geo, limit: 40 }),
-    store.listGeoSummaries(),
-    store.latestSnapshot(geo),
-    store.listRuns(1),
-    store.listSaved(options.userId),
-  ]);
+  const today = utcDateKey();
+  const [page, metrics, ideasToday, summaries, latestSnapshot, runs, saved, dailyTop, dailyHistory] =
+    await Promise.all([
+      store.listTrends({ geo, since, sort: "rank", limit: 200 }),
+      store.listMetrics(geo, days),
+      store.listContentIdeas({ date: today, geo, limit: 40 }),
+      store.listGeoSummaries(),
+      store.latestSnapshot(geo),
+      store.listRuns(1),
+      store.listSaved(options.userId),
+      store.getDailyTop(geo, today),
+      store.listDailyTops(geo, 7),
+    ]);
 
   const trends = page.items;
   const todayStart = new Date(dayStartIso()).getTime();
@@ -167,6 +175,8 @@ export async function getDashboardData(options: {
     ideaTitleCounts,
     ideasToday,
     savedTrendIds: saved.map((item) => item.trendId),
+    dailyTop,
+    projections: computeProjections(dailyHistory, dailyTop),
     hasData: trends.length > 0,
   };
 }

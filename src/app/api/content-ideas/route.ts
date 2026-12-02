@@ -1,6 +1,5 @@
 import { generateDailyContentIdeas } from "@/lib/ai/content-ideas";
-import { AiNotConfiguredError, isLocalAiProvider, resolveGeminiKey } from "@/lib/ai/gemini";
-import { consumeQuota } from "@/lib/ai/quota";
+import { resolveLocalModel } from "@/lib/ai/provider";
 import { handleRouteError, jsonError, readBody } from "@/lib/api";
 import { getApiUser, unauthorized } from "@/lib/auth";
 import { DEFAULT_GEO, isSupportedGeo } from "@/lib/countries";
@@ -38,12 +37,8 @@ export async function POST(request: Request) {
     const geo = body?.geo && isSupportedGeo(body.geo) ? body.geo.toUpperCase() : DEFAULT_GEO;
     const limit = Math.min(Math.max(body?.limit ?? 20, 1), 20);
 
-    const localProvider = isLocalAiProvider();
-    const apiKey = localProvider ? null : await resolveGeminiKey(user.uid);
-    if (!localProvider && !apiKey) throw new AiNotConfiguredError();
-    await consumeQuota(user.uid);
-
-    const result = await generateDailyContentIdeas({ geo, limit, force: body?.force ?? false, apiKey });
+    const model = await resolveLocalModel(user.uid);
+    const result = await generateDailyContentIdeas({ geo, limit, force: body?.force ?? false, model });
     return Response.json(result);
   } catch (error) {
     return handleRouteError(error);

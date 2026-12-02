@@ -1,5 +1,5 @@
 import type { AiInsight, Trend } from "@/lib/types";
-import { AiRequestError, generateJson } from "./gemini";
+import { AiRequestError, generateJson } from "./provider";
 
 export type InsightDraft = Omit<AiInsight, "id" | "userId" | "createdAt" | "model" | "trendId" | "keyword" | "geo" | "category" | "status">;
 
@@ -52,19 +52,19 @@ function list(value: unknown, max: number): string[] {
 
 export async function generateInsight(
   trend: Trend,
-  apiKey?: string | null,
+  model?: string | null,
   relatedContext: string[] = [],
 ): Promise<InsightDraft & { model: string }> {
-  const { data, model } = await generateJson<unknown>({
+  const { data, model: usedModel } = await generateJson<unknown>({
     system: SYSTEM,
     prompt: prompt(trend, relatedContext),
     temperature: 0.6,
     maxOutputTokens: 1600,
-    apiKey,
+    model,
   });
 
   if (!data || typeof data !== "object") {
-    throw new AiRequestError("Gemini returned an unexpected insight response.");
+    throw new AiRequestError("The local model returned an unexpected insight response.");
   }
   const payload = data as Record<string, unknown>;
 
@@ -84,6 +84,6 @@ export async function generateInsight(
     contentFormats: list(payload.contentFormats, 6),
     relatedTopics: list(payload.relatedTopics, 8),
     businessOpportunity: text(payload.businessOpportunity, "Business opportunity not returned."),
-    model,
+    model: usedModel,
   };
 }

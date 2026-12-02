@@ -7,6 +7,7 @@ import type {
   ContentIdea,
   CustomCategory,
   DailyMetrics,
+  DailyTop,
   GeoSummary,
   Notification,
   Paginated,
@@ -55,6 +56,11 @@ export interface Store {
   listMetrics(geo: string, days: number): Promise<DailyMetrics[]>;
   latestMetrics(geo: string): Promise<DailyMetrics | null>;
 
+  /** Date-wise top searches, overwritten by each hourly collection. */
+  getDailyTop(geo: string, date: string): Promise<DailyTop | null>;
+  saveDailyTop(top: DailyTop): Promise<void>;
+  listDailyTops(geo: string, days: number): Promise<DailyTop[]>;
+
   listSaved(userId: string): Promise<SavedTrend[]>;
   saveSaved(item: SavedTrend): Promise<void>;
   deleteSaved(userId: string, trendId: string): Promise<void>;
@@ -93,10 +99,10 @@ export interface Store {
   getUsage(userId: string, date: string): Promise<number>;
   incrementUsage(userId: string, date: string): Promise<number>;
 
-  /** Per-user Gemini key. Server-only: never exposed to the browser. */
-  getAiKey(userId: string): Promise<string | null>;
-  saveAiKey(userId: string, apiKey: string): Promise<void>;
-  deleteAiKey(userId: string): Promise<void>;
+  /** Per-user local model choice. Read server-side before each generation. */
+  getAiModel(userId: string): Promise<string | null>;
+  saveAiModel(userId: string, model: string): Promise<void>;
+  deleteAiModel(userId: string): Promise<void>;
 
   healthCheck(): Promise<{ ok: boolean; detail: string }>;
 }

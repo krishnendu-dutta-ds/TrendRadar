@@ -1,6 +1,5 @@
-import { isCronAuthorized, jsonError } from "@/lib/api";
+import { isCronAuthorized } from "@/lib/api";
 import { generateDailyContentIdeas } from "@/lib/ai/content-ideas";
-import { isAiConfigured } from "@/lib/ai/gemini";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,10 +12,6 @@ export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!isAiConfigured()) {
-    return jsonError("GEMINI_API_KEY is not configured, so content ideas cannot be generated.", 503);
-  }
-
   const url = new URL(request.url);
   const limit = Number.parseInt(url.searchParams.get("limit") ?? "20", 10);
   const geo = url.searchParams.get("geo") ?? undefined;

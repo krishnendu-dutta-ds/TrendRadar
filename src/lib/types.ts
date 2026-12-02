@@ -271,6 +271,39 @@ export interface DailyMetrics {
   updatedAt: string;
 }
 
+/** One keyword's best position in a calendar day (UTC), merged hourly. */
+export interface DailyTopItem {
+  query: string;
+  trendId: string;
+  category: string;
+  status: TrendStatus;
+  bestRank: number;
+  lastRank: number;
+  approxTraffic: number | null;
+  approxTrafficLabel: string | null;
+  /** Hourly collections in which this keyword appeared today. */
+  observations: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+/**
+ * Date-wise top searches for one country, rewritten on every hourly
+ * collection. Stored at dailyTop/{geo}_{YYYY-MM-DD}.
+ */
+export interface DailyTop {
+  id: string;
+  geo: string;
+  country: string;
+  /** YYYY-MM-DD in UTC. */
+  date: string;
+  /** UTC hours that contributed to this document. */
+  hours: number[];
+  itemCount: number;
+  items: DailyTopItem[];
+  updatedAt: string;
+}
+
 export interface CustomCategory {
   id: string;
   userId: string;

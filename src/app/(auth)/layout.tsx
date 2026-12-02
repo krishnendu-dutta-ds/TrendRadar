@@ -24,7 +24,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           </h2>
           <p className="text-sm leading-relaxed text-slate-300">
             Ranked Google trending searches, keyword momentum and AI content opportunities — collected
-            every ten minutes, organised by country and category.
+            every hour, organised by country and category.
           </p>
           <ul className="space-y-3 text-sm text-slate-200">
             <li className="flex items-start gap-2.5">
@@ -33,7 +33,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </li>
             <li className="flex items-start gap-2.5">
               <Sparkles className="mt-0.5 h-4 w-4 text-violet-300" />
-              Turn any trend into ten SEO-ready titles with Gemini.
+              Turn any trend into ten SEO-ready titles with the local model.
             </li>
           </ul>
         </div>

@@ -180,11 +180,10 @@ export function TitleGenerator({
     return (
       <Alert variant="warning">
         <Sparkles />
-        <AlertTitle>AI title generation needs a configured provider</AlertTitle>
+        <AlertTitle>AI title generation is unavailable</AlertTitle>
         <AlertDescription>
-          Add your key in <strong>Settings → Gemini API key</strong> (or set{" "}
-          <code className="rounded bg-white/70 px-1">GEMINI_API_KEY</code> on the server) to enable this
-          feature. TrendRadar never generates placeholder titles locally.
+          The local model could not be started. Check the server logs, then reload this page. TrendRadar never
+          generates placeholder titles.
         </AlertDescription>
       </Alert>
     );
@@ -200,7 +199,7 @@ export function TitleGenerator({
           </CardTitle>
           <p className="mt-1 text-xs text-slate-500">
             {localReview
-              ? "Gemini creates the YouTube title ideas; Qwen reviews them locally. Choose one to build its SEO pack."
+              ? "The local model drafts the YouTube title ideas, then reviews them for clarity. Choose one to build its SEO pack."
               : "Get YouTube title suggestions for your keyword, choose one, then build its SEO pack."}
           </p>
         </CardHeader>
@@ -304,8 +303,8 @@ export function TitleGenerator({
           </Button>
           <p className="text-center text-[10px] text-slate-400">
             {localReview
-              ? `${remaining} of ${quota.limit} hosted Gemini requests left today · Qwen review runs locally`
-              : `${remaining} of ${quota.limit} hosted requests left today`}
+              ? "Runs on this server with the local model — no hosted requests"
+              : `${remaining} of ${quota.limit} requests left today`}
           </p>
           {remaining === 0 && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">

@@ -95,9 +95,9 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Per-user Gemini keys are server-only: clients can never read or write
-    // them, even as the owner. Saving goes through the authenticated API.
-    match /aiCredentials/{userId} {
+    // Per-user local-model choice is server-only: clients can never read or
+    // write it, even as the owner. Saving goes through the authenticated API.
+    match /aiConfig/{userId} {
       allow read, write: if false;
     }
 

@@ -1,4 +1,4 @@
-import { getAiProvider, isAiConfigured, isLocalAiProvider } from "@/lib/ai/gemini";
+import { getAiProvider, getLocalAiModel } from "@/lib/ai/provider";
 import { isFirebaseAdminConfigured } from "@/lib/firebase-admin";
 import { getStore, isDemoMode } from "@/lib/store";
 
@@ -16,9 +16,9 @@ export async function GET() {
       store: { kind: store.kind, ok: health.ok, detail: health.detail },
       features: {
         firebaseAuth: isFirebaseAdminConfigured(),
-        ai: isAiConfigured(),
+        ai: true,
         aiProvider: getAiProvider(),
-        gemini: !isLocalAiProvider() && isAiConfigured(),
+        aiModel: getLocalAiModel(),
         demoMode: isDemoMode(),
       },
     },

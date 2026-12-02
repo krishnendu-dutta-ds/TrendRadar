@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { generateTitles } from "@/lib/ai/titles";
-import { AiNotConfiguredError, resolveGeminiKey } from "@/lib/ai/gemini";
+import { resolveLocalModel } from "@/lib/ai/provider";
 import { retrieveTrendContext } from "@/lib/ai/rag";
-import { consumeHostedQuota } from "@/lib/ai/quota";
 import { handleRouteError, jsonError, readBody } from "@/lib/api";
 import { getApiUser, unauthorized } from "@/lib/auth";
 import { DEFAULT_GEO, isSupportedGeo, WORLDWIDE_GEO } from "@/lib/countries";
@@ -61,12 +60,9 @@ export async function POST(request: Request) {
     const store = getStore();
     const trend = body?.trendId ? await store.getTrend(body.trendId) : null;
 
-    // Resolve the caller's key (their saved key, else the server key) before
-    // spending a quota slot, so a missing key costs nothing.
-    const apiKey = await resolveGeminiKey(user.uid);
-    if (!apiKey) throw new AiNotConfiguredError();
+    // The local model the user saved in Settings, else the deployment default.
+    const model = await resolveLocalModel(user.uid);
 
-    await consumeHostedQuota(user.uid);
     const trendPage = await store.listTrends({
       ...(worldwide ? {} : { geo }),
       sort: "recent",
@@ -87,7 +83,7 @@ export async function POST(request: Request) {
       geo,
       category: trend?.category,
       contextTitles: [...(trend?.news.slice(0, 2).map((item) => item.title) ?? []), ...retrievedContext].slice(0, 4),
-    }, apiKey);
+    }, model);
 
     const set: TitleSet = {
       id: randomUUID(),

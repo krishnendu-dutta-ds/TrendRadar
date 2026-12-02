@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { generateInsight } from "@/lib/ai/insights";
-import { AiNotConfiguredError, isLocalAiProvider, resolveGeminiKey } from "@/lib/ai/gemini";
+import { resolveLocalModel } from "@/lib/ai/provider";
 import { retrieveTrendContext } from "@/lib/ai/rag";
-import { consumeQuota } from "@/lib/ai/quota";
 import { handleRouteError, jsonError, readBody } from "@/lib/api";
 import { getApiUser, unauthorized } from "@/lib/auth";
 import { getStore } from "@/lib/store";
@@ -43,17 +42,13 @@ export async function POST(request: Request) {
     const limited = rateLimit(`insights:${user.uid}`, 6, 60_000);
     if (!limited.ok) return jsonError("Please wait a moment before generating more insights.", 429);
 
-    const localProvider = isLocalAiProvider();
-    const apiKey = localProvider ? null : await resolveGeminiKey(user.uid);
-    if (!localProvider && !apiKey) throw new AiNotConfiguredError();
-
-    await consumeQuota(user.uid);
+    const model = await resolveLocalModel(user.uid);
     const trendPage = await store.listTrends({ geo: trend.geo, sort: "recent", limit: 200 });
     const context = retrieveTrendContext(
       trendPage.items.filter((item) => item.id !== trend.id),
       trend.query,
     );
-    const draft = await generateInsight(trend, apiKey, context);
+    const draft = await generateInsight(trend, model, context);
 
     const insight: AiInsight = {
       id: randomUUID(),

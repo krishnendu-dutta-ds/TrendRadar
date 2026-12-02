@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { getAiModel, hasAiAccess, isLocalAiProvider } from "@/lib/ai/gemini";
+import { getAiModel, hasAiAccess, isLocalAiProvider } from "@/lib/ai/provider";
 import { getQuota } from "@/lib/ai/quota";
 import { requireUser } from "@/lib/auth";
 import { getCategory } from "@/lib/categories";
@@ -65,13 +65,6 @@ export default async function InsightsPage() {
           </div>
         </CardContent>
       </Card>
-
-      {!aiConfigured && (
-        <p className="rounded-lg border border-violet-200 bg-violet-50/60 px-3 py-2 text-xs text-violet-800">
-          Add your Gemini API key in Settings → Gemini API key (or set <code className="font-mono">GEMINI_API_KEY</code>{" "}
-          on the server). Until then this page shows stored insights only — TrendRadar does not invent analysis.
-        </p>
-      )}
 
       {insights.length === 0 ? (
         <EmptyState

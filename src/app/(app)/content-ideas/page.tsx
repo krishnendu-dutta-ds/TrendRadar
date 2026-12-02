@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { CountrySelect } from "@/components/shared/country-select";
 import { Badge } from "@/components/ui/badge";
 import { getQuota } from "@/lib/ai/quota";
-import { hasAiAccess, isLocalAiProvider } from "@/lib/ai/gemini";
+import { hasAiAccess, isLocalAiProvider } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_GEO, isSupportedGeo } from "@/lib/countries";
 import { getStore } from "@/lib/store";
