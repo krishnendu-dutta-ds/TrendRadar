@@ -1,4 +1,11 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "trends", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "trendSnapshots", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "collectionRuns", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "metrics", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "dailyTop", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "contentIdeas", "fieldPath": "expiresAt", "ttl": true, "indexes": [] }
+  ]
 }

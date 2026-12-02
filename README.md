@@ -143,6 +143,15 @@ The first AI request downloads the model once (about 550 MB); later requests reu
 Collection runs only when you choose **Collect now** on the Overview page. No scheduled collection or
 content-idea jobs run automatically.
 
+## Retention and exports
+
+Trend observations, collection snapshots and run logs, daily metrics, daily top searches, and generated content
+ideas are retained for 30 days. The app prunes expired records during collection; Firestore TTL policies handle
+cleanup between collections and exports (Firestore may take up to 24 hours after expiry to delete a document). Deploy the
+policies with `firebase deploy --only firestore` after selecting your Firebase project.
+
+On Reports, export observations as CSV or Excel (`.xlsx`) for one date or any date range within the last 30 days.
+
 ## Good to know
 
 - Local AI needs a machine that stays on while you generate. It is intentionally not a hosted model.

@@ -2,7 +2,12 @@ import type { Firestore, Query } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { filterAndSortTrends } from "./query";
-import { lastNDateKeys } from "./dates";
+import {
+  dataRetentionCutoff,
+  expiresAtFromDateKey,
+  expiresAtFromIso,
+  lastNDateKeys,
+} from "./dates";
 import { defaultSettings } from "@/lib/settings";
 import type { IdeaQuery, SnapshotQuery, Store } from "./types";
 import type {
@@ -43,6 +48,71 @@ export class FirestoreStore implements Store {
     return this.db.collection(name);
   }
 
+  private async deleteBefore(collection: string, field: string, value: string): Promise<void> {
+    while (true) {
+      const expired = await this.col(collection).where(field, "<", value).limit(400).get();
+      if (expired.empty) return;
+      const batch = this.db.batch();
+      expired.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+  }
+
+  async pruneHistoricalData(beforeIso: string): Promise<void> {
+    const beforeDate = beforeIso.slice(0, 10);
+    await Promise.all([
+      this.deleteBefore("trends", "lastDetectedAt", beforeIso),
+      this.deleteBefore("trendSnapshots", "collectedAt", beforeIso),
+      this.deleteBefore("collectionRuns", "finishedAt", beforeIso),
+      this.deleteBefore("metrics", "date", beforeDate),
+      this.deleteBefore("dailyTop", "date", beforeDate),
+      this.deleteBefore("contentIdeas", "date", beforeDate),
+    ]);
+
+    const cutoff = new Date(beforeIso).getTime();
+    let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+    while (true) {
+      let query: Query = this.col("trends")
+        .where("lastDetectedAt", ">=", beforeIso)
+        .orderBy("lastDetectedAt")
+        .limit(400);
+      if (cursor) query = query.startAfter(cursor);
+      const active = await query.get();
+      if (active.empty) return;
+
+      const batch = this.db.batch();
+      let updates = 0;
+      for (const doc of active.docs) {
+        const trend = doc.data() as Trend;
+        const snapshots = (trend.snapshots ?? []).filter((point) => new Date(point.at).getTime() >= cutoff);
+        const firstDetectedAt = snapshots[0]?.at ?? trend.lastDetectedAt;
+        const createdAt = new Date(trend.createdAt).getTime() >= cutoff ? trend.createdAt : firstDetectedAt;
+        if (
+          snapshots.length !== (trend.snapshots ?? []).length ||
+          firstDetectedAt !== trend.firstDetectedAt ||
+          createdAt !== trend.createdAt ||
+          !doc.get("expiresAt")
+        ) {
+          batch.set(
+            doc.ref,
+            {
+              snapshots,
+              observations: snapshots.length,
+              firstDetectedAt,
+              createdAt,
+              expiresAt: expiresAtFromIso(trend.lastDetectedAt),
+            },
+            { merge: true },
+          );
+          updates += 1;
+        }
+      }
+      if (updates > 0) await batch.commit();
+      cursor = active.docs[active.docs.length - 1];
+      if (active.size < 400) return;
+    }
+  }
+
   async listTrends(filter: TrendFilter): Promise<Paginated<Trend>> {
     let query: Query = this.col("trends");
     if (filter.geo) {
@@ -61,11 +131,29 @@ export class FirestoreStore implements Store {
   }
 
   async saveTrend(trend: Trend): Promise<void> {
-    await this.col("trends").doc(trend.id).set(trend, { merge: true });
+    const cutoff = dataRetentionCutoff().getTime();
+    const snapshots = trend.snapshots.filter((point) => new Date(point.at).getTime() >= cutoff);
+    const firstDetectedAt = snapshots[0]?.at ?? trend.lastDetectedAt;
+    const createdAt = new Date(trend.createdAt).getTime() >= cutoff ? trend.createdAt : firstDetectedAt;
+    await this.col("trends")
+      .doc(trend.id)
+      .set(
+        {
+          ...trend,
+          snapshots,
+          observations: snapshots.length,
+          firstDetectedAt,
+          createdAt,
+          expiresAt: expiresAtFromIso(trend.lastDetectedAt),
+        },
+        { merge: true },
+      );
   }
 
   async saveSnapshot(snapshot: CollectionSnapshot): Promise<void> {
-    await this.col("trendSnapshots").doc(snapshot.id).set(snapshot);
+    await this.col("trendSnapshots")
+      .doc(snapshot.id)
+      .set({ ...snapshot, expiresAt: expiresAtFromIso(snapshot.collectedAt) });
   }
 
   async listSnapshots(query: SnapshotQuery): Promise<CollectionSnapshot[]> {
@@ -87,7 +175,9 @@ export class FirestoreStore implements Store {
   }
 
   async saveRun(run: CollectionRun): Promise<void> {
-    await this.col("collectionRuns").doc(run.id).set(run);
+    await this.col("collectionRuns")
+      .doc(run.id)
+      .set({ ...run, expiresAt: expiresAtFromIso(run.finishedAt) });
   }
 
   async listRuns(limit: number): Promise<CollectionRun[]> {
@@ -110,7 +200,9 @@ export class FirestoreStore implements Store {
   }
 
   async saveMetrics(metrics: DailyMetrics): Promise<void> {
-    await this.col("metrics").doc(metrics.id).set(metrics);
+    await this.col("metrics")
+      .doc(metrics.id)
+      .set({ ...metrics, expiresAt: expiresAtFromDateKey(metrics.date) });
   }
 
   async listMetrics(geo: string, days: number): Promise<DailyMetrics[]> {
@@ -135,7 +227,9 @@ export class FirestoreStore implements Store {
   }
 
   async saveDailyTop(top: DailyTop): Promise<void> {
-    await this.col("dailyTop").doc(top.id).set(top);
+    await this.col("dailyTop")
+      .doc(top.id)
+      .set({ ...top, expiresAt: expiresAtFromDateKey(top.date) });
   }
 
   async listDailyTops(geo: string, days: number): Promise<DailyTop[]> {
@@ -224,7 +318,10 @@ export class FirestoreStore implements Store {
   async saveContentIdeas(items: ContentIdea[]): Promise<void> {
     const batch = this.db.batch();
     for (const idea of items) {
-      batch.set(this.col("contentIdeas").doc(`${idea.date}_${idea.trendId}`), idea);
+      batch.set(this.col("contentIdeas").doc(`${idea.date}_${idea.trendId}`), {
+        ...idea,
+        expiresAt: expiresAtFromDateKey(idea.date),
+      });
     }
     await batch.commit();
   }

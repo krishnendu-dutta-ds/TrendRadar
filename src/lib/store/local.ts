@@ -181,6 +181,41 @@ export class LocalStore implements Store {
     return list[0] ?? null;
   }
 
+  async pruneHistoricalData(beforeIso: string): Promise<void> {
+    const cutoff = new Date(beforeIso).getTime();
+    const beforeDate = beforeIso.slice(0, 10);
+    await this.mutate((db) => {
+      for (const [id, trend] of Object.entries(db.trends)) {
+        if (new Date(trend.lastDetectedAt).getTime() < cutoff) {
+          delete db.trends[id];
+          continue;
+        }
+
+        const snapshots = trend.snapshots.filter((point) => new Date(point.at).getTime() >= cutoff);
+        const firstDetectedAt = snapshots[0]?.at ?? trend.lastDetectedAt;
+        db.trends[id] = {
+          ...trend,
+          snapshots,
+          observations: snapshots.length,
+          firstDetectedAt,
+          createdAt: new Date(trend.createdAt).getTime() >= cutoff ? trend.createdAt : firstDetectedAt,
+        };
+      }
+
+      db.snapshots = db.snapshots.filter((snapshot) => new Date(snapshot.collectedAt).getTime() >= cutoff);
+      db.runs = db.runs.filter((run) => new Date(run.finishedAt).getTime() >= cutoff);
+      for (const [id, metric] of Object.entries(db.metrics)) {
+        if (metric.date < beforeDate) delete db.metrics[id];
+      }
+      for (const [id, top] of Object.entries(db.dailyTop)) {
+        if (top.date < beforeDate) delete db.dailyTop[id];
+      }
+      for (const [id, idea] of Object.entries(db.ideas)) {
+        if (idea.date < beforeDate) delete db.ideas[id];
+      }
+    });
+  }
+
   async saveRun(run: CollectionRun): Promise<void> {
     await this.mutate((db) => {
       db.runs = [run, ...db.runs.filter((item) => item.id !== run.id)];

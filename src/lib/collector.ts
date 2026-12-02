@@ -3,7 +3,7 @@ import { collectionGeos, countryName } from "@/lib/countries";
 import { defaultProvider } from "@/lib/providers/registry";
 import { ProviderError, type ProviderResult, type ProviderTrendItem } from "@/lib/providers/types";
 import { getStore } from "@/lib/store";
-import { utcDateKey, utcHour } from "@/lib/store/dates";
+import { dataRetentionCutoff, utcDateKey, utcHour } from "@/lib/store/dates";
 import { classifyTrend, computeGrowth, isHotStatus, rankToIndex } from "@/lib/trend-analysis";
 import type {
   CollectionRun,
@@ -17,7 +17,6 @@ import type {
 } from "@/lib/types";
 import { normalizeQuery, sanitizeDocId, trendDocId } from "@/lib/utils";
 
-const MAX_SNAPSHOTS_PER_TREND = 240;
 const MAX_ATTEMPTS = 3;
 const DAILY_TOP_LIMIT = 20;
 
@@ -123,6 +122,7 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
   const savedTrends: Trend[] = [];
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
+  const retentionCutoff = dataRetentionCutoff().getTime();
 
   for (const item of items) {
     const id = trendDocId(geo, item.query);
@@ -138,8 +138,11 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
       growthPct,
     };
 
-    const snapshots = [...(previous?.snapshots ?? []), point].slice(-MAX_SNAPSHOTS_PER_TREND);
-    const firstDetectedAt = previous?.firstDetectedAt ?? collectedAt;
+    const snapshots = [
+      ...(previous?.snapshots ?? []).filter((entry) => new Date(entry.at).getTime() >= retentionCutoff),
+      point,
+    ];
+    const firstDetectedAt = snapshots[0]?.at ?? collectedAt;
     const news = mergeNews(item);
     const category = classifyQuery(item.query, news.map((entry) => entry.title));
     const classification = classifyTrend({
@@ -167,12 +170,15 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
       firstDetectedAt,
       lastDetectedAt: collectedAt,
       sourceUpdatedAt: item.sourceUpdatedAt ?? sourceUpdatedAt,
-      observations: previous ? previous.observations + 1 : 1,
+      observations: snapshots.length,
       news: news.length > 0 ? news : (previous?.news ?? []),
       relatedQueries: item.relatedQueries.length > 0 ? item.relatedQueries : (previous?.relatedQueries ?? []),
       picture: item.picture ?? previous?.picture ?? null,
       snapshots,
-      createdAt: previous?.createdAt ?? collectedAt,
+      createdAt:
+        previous && new Date(previous.createdAt).getTime() >= retentionCutoff
+          ? previous.createdAt
+          : firstDetectedAt,
       updatedAt: collectedAt,
     };
 
@@ -311,6 +317,8 @@ const CONCURRENT_FEEDS = 3;
  * each attempt is logged to collectionRuns with its error message.
  */
 export async function collectAll(geos?: string[]): Promise<CollectAllResult> {
+  const store = getStore();
+  await store.pruneHistoricalData(dataRetentionCutoff().toISOString());
   const targets = geos && geos.length > 0 ? geos : collectionGeos();
   const runs: CollectionRun[] = [];
   const trends: Trend[] = [];

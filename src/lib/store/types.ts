@@ -45,6 +45,7 @@ export interface Store {
   saveSnapshot(snapshot: CollectionSnapshot): Promise<void>;
   listSnapshots(query: SnapshotQuery): Promise<CollectionSnapshot[]>;
   latestSnapshot(geo: string): Promise<CollectionSnapshot | null>;
+  pruneHistoricalData(beforeIso: string): Promise<void>;
 
   saveRun(run: CollectionRun): Promise<void>;
   listRuns(limit: number): Promise<CollectionRun[]>;

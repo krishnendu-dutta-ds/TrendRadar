@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownToLine, CalendarRange, FileText, Layers } from "lucide-react";
+import { CalendarRange, FileText, Layers } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { CountrySelect } from "@/components/shared/country-select";
 import { RangeSelect } from "@/components/shared/range-select";
+import { TrendExportControls } from "@/components/reports/trend-export-controls";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -21,6 +21,7 @@ import { getCategory } from "@/lib/categories";
 import { getCountry, resolveCountryGeo } from "@/lib/countries";
 import { getReportsData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
+import { DATA_RETENTION_DAYS, dateKeyDaysAgo, utcDateKey } from "@/lib/store/dates";
 import { formatDateTime, formatNumber } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -40,7 +41,8 @@ export default async function ReportsPage({
 
   const data = await getReportsData({ geo, days });
   const totalCategoryCount = data.categories.reduce((sum, entry) => sum + entry.count, 0);
-  const exportHref = `/api/reports/export?geo=${geo}&days=${days}`;
+  const today = utcDateKey();
+  const minimumExportDate = dateKeyDaysAgo(DATA_RETENTION_DAYS - 1);
 
   return (
     <div className="space-y-6">
@@ -51,14 +53,24 @@ export default async function ReportsPage({
           <>
             <CountrySelect value={geo} />
             <RangeSelect value={String(days)} />
-            <Button asChild size="sm" className="gap-1.5">
-              <a href={exportHref} download>
-                <ArrowDownToLine className="h-4 w-4" /> Export CSV
-              </a>
-            </Button>
           </>
         }
       />
+
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-border bg-white p-4">
+        <div>
+          <p className="text-sm font-semibold text-slate-800">Export observations</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Choose one date or a range within the last {DATA_RETENTION_DAYS} days.
+          </p>
+        </div>
+        <TrendExportControls
+          geo={geo}
+          initialFrom={minimumExportDate}
+          initialTo={today}
+          minDate={minimumExportDate}
+        />
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
