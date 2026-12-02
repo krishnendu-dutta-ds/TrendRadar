@@ -522,8 +522,7 @@ export default async function DashboardPage({
                     </ol>
                   ) : (
                     <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-                      No top searches stored for today yet. Run a collection; the hourly job keeps this list
-                      up to date.
+                      No top searches stored for today yet. Run a collection to refresh this list.
                     </p>
                   )}
                 </div>

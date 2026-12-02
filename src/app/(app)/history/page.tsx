@@ -205,8 +205,8 @@ export default async function HistoryPage({
 
       <p className="text-[11px] text-slate-400">
         Trend classification needs at least three observations; below that keywords are labelled
-        &ldquo;Insufficient data&rdquo;. Collection frequency is hourly on a paid Vercel plan or via the
-        included GitHub Actions schedule, which affects how quickly history accumulates.
+        &ldquo;Insufficient data&rdquo;. Use Collect now whenever you want to refresh keywords; collecting more
+        often gives the app more observations to build trend history.
       </p>
     </div>
   );

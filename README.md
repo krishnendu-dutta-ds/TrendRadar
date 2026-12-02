@@ -140,8 +140,8 @@ npm run dev
 Open the URL printed in the terminal, sign in, and press **Collect** on the Overview if no trends are stored yet.
 The first AI request downloads the model once (about 550 MB); later requests reuse it.
 
-An hourly job keeps collection running. On a hosted deployment it is triggered by the built-in scheduler or the
-included GitHub Actions workflow; the view stays current without opening the app.
+Collection runs only when you choose **Collect now** on the Overview page. No scheduled collection or
+content-idea jobs run automatically.
 
 ## Good to know
 

@@ -27,7 +27,7 @@ export default async function CountriesPage() {
   const [summaries, runs] = await Promise.all([store.listGeoSummaries(), store.listRuns(40)]);
 
   const summaryByGeo = new Map(summaries.map((summary) => [summary.geo, summary]));
-  const scheduled = new Set(collectionGeos());
+  const includedGeos = new Set(collectionGeos());
   const lastRunByGeo = new Map<string, (typeof runs)[number]>();
   for (const run of runs) {
     if (!lastRunByGeo.has(run.geo)) lastRunByGeo.set(run.geo, run);
@@ -41,7 +41,7 @@ export default async function CountriesPage() {
       count: summary?.itemCount ?? 0,
       collectedAt: summary?.collectedAt ?? null,
       topQueries: summary?.topQueries ?? [],
-      scheduled: scheduled.has(country.geo),
+      included: includedGeos.has(country.geo),
       lastRun: run ?? null,
     };
   }).sort((a, b) => b.count - a.count);
@@ -72,9 +72,9 @@ export default async function CountriesPage() {
         </Card>
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs text-slate-500">Scheduled markets</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight">{scheduled.size}</p>
-            <p className="mt-1 text-[11px] text-slate-400">Every supported feed, each cron run</p>
+            <p className="text-xs text-slate-500">Markets included</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight">{includedGeos.size}</p>
+            <p className="mt-1 text-[11px] text-slate-400">Feeds included when you collect</p>
           </CardContent>
         </Card>
       </div>
@@ -109,7 +109,7 @@ export default async function CountriesPage() {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold">{row.count}</span>
-                      {row.scheduled && <Badge variant="muted">scheduled</Badge>}
+                      {row.included && <Badge variant="muted">included</Badge>}
                     </div>
                   </TableCell>
                   <TableCell className="hidden max-w-[280px] md:table-cell">
@@ -156,8 +156,8 @@ export default async function CountriesPage() {
       </Card>
 
       <p className="text-[11px] text-slate-400">
-        A market with no rows has never been collected. Add it to TRENDRADAR_COLLECT_GEOS to include it in
-        the scheduled collection, or trigger a one-off collection from the Overview page after selecting it.
+        A market with no rows has never been collected. Add it to TRENDRADAR_COLLECT_GEOS to include it when you
+        collect, or trigger a one-off collection from the Overview page after selecting it.
         Google Trends coverage varies by market; unavailable markets are logged as failed runs and retried.
       </p>
     </div>

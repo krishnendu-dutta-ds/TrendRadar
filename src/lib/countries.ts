@@ -93,7 +93,7 @@ export function isGeoSelection(geo: string | null | undefined): boolean {
 export const ALL_COLLECTION_GEOS = COUNTRIES.map((country) => country.geo);
 
 /**
- * Countries the scheduled collector queries. Google Trends has no single
+ * Countries the collector queries by default. Google Trends has no single
  * worldwide feed, so "worldwide" means every supported country feed; the
  * aggregate is what the Worldwide view ranks.
  */

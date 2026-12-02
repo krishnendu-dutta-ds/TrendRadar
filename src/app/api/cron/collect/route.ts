@@ -6,9 +6,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
- * Scheduled collection. Wired to a Vercel Cron entry every hour and to
- * the GitHub Actions workflow in .github/workflows/collect.yml for free-tier
- * scheduling.
+ * Secret-authenticated collection endpoint for non-interactive callers.
  */
 export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
