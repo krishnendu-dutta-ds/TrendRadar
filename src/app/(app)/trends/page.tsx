@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
 import { isSystemCategory } from "@/lib/categories";
-import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
+import { getCountry, resolveCountryGeo } from "@/lib/countries";
 import { getDashboardData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
 import { formatDateTime, formatRelative } from "@/lib/utils";
@@ -28,7 +28,7 @@ export default async function TrendsPage({
   const user = await requireUser("/trends");
   const params = await searchParams;
   const settings = await getStore().getSettings(user.uid);
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
+  const geo = resolveCountryGeo(params.geo, settings.defaultGeo);
   const country = getCountry(geo);
 
   const data = await getDashboardData({ userId: user.uid, geo, days: 1 });

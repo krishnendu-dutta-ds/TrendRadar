@@ -1,6 +1,6 @@
 import { handleRouteError, readBody } from "@/lib/api";
 import { getApiUser, unauthorized } from "@/lib/auth";
-import { isSupportedGeo } from "@/lib/countries";
+import { isGeoSelection, isGlobalGeo, WORLDWIDE_GEO } from "@/lib/countries";
 import { CONTENT_TYPES } from "@/lib/settings";
 import { getStore } from "@/lib/store";
 import type { ContentType, UserSettings } from "@/lib/types";
@@ -32,7 +32,13 @@ export async function PUT(request: Request) {
 
     const next: UserSettings = {
       ...current,
-      defaultGeo: body.defaultGeo && isSupportedGeo(body.defaultGeo) ? body.defaultGeo.toUpperCase() : current.defaultGeo,
+      defaultGeo:
+        body.defaultGeo && isGeoSelection(body.defaultGeo)
+          ? isGlobalGeo(body.defaultGeo)
+            ? WORLDWIDE_GEO
+            : body.defaultGeo.toUpperCase()
+          : current.defaultGeo,
+      defaultGeoCustomized: true,
       defaultLanguage: body.defaultLanguage?.slice(0, 40) || current.defaultLanguage,
       defaultTone: body.defaultTone?.slice(0, 40) || current.defaultTone,
       defaultAudience: body.defaultAudience?.slice(0, 80) || current.defaultAudience,

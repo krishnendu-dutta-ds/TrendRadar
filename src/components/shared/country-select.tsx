@@ -9,17 +9,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { COUNTRIES } from "@/lib/countries";
+import { COUNTRIES, WORLDWIDE_GEO } from "@/lib/countries";
 import { cn } from "@/lib/utils";
 
 export function CountrySelect({
   value,
   className,
   param = "geo",
+  includeWorldwide = false,
 }: {
   value: string;
   className?: string;
   param?: string;
+  /** Adds the combined worldwide view, for pages that aggregate country feeds. */
+  includeWorldwide?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -37,6 +40,12 @@ export function CountrySelect({
         <SelectValue placeholder="Country" />
       </SelectTrigger>
       <SelectContent>
+        {includeWorldwide && (
+          <SelectItem value={WORLDWIDE_GEO}>
+            <span className="mr-1.5">🌍</span>
+            Worldwide (all feeds)
+          </SelectItem>
+        )}
         {COUNTRIES.map((country) => (
           <SelectItem key={country.geo} value={country.geo}>
             <span className="mr-1.5">{country.flag}</span>

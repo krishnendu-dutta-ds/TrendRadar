@@ -8,7 +8,7 @@ import { TrendTable } from "@/components/trends/trend-table";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
 import { isSystemCategory } from "@/lib/categories";
-import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
+import { getCountry, resolveCountryGeo } from "@/lib/countries";
 import { getExploreData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
 import { matchesCustomCategory } from "@/lib/store/query";
@@ -48,7 +48,7 @@ export default async function ExplorePage({
   const store = getStore();
   const settings = await store.getSettings(user.uid);
 
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
+  const geo = resolveCountryGeo(params.geo, settings.defaultGeo);
   const days = Math.min(Math.max(Number.parseInt(params.days ?? "7", 10) || 7, 1), 30);
   const categoryParam = params.category ?? "all";
   const statusParam = params.status ?? "all";

@@ -77,15 +77,53 @@ export function isSupportedGeo(geo: string | null | undefined): boolean {
   return byGeo.has(geo.toUpperCase());
 }
 
-/** Countries the scheduled collector queries by default. */
+/** True when the value asks for the combined worldwide view. */
+export function isGlobalGeo(geo: string | null | undefined): boolean {
+  if (!geo) return false;
+  const value = geo.toUpperCase();
+  return value === "WW" || value === WORLDWIDE_GEO;
+}
+
+/** A selectable view: a Google Trends country feed or the worldwide aggregate. */
+export function isGeoSelection(geo: string | null | undefined): boolean {
+  return isGlobalGeo(geo) || isSupportedGeo(geo);
+}
+
+/** Every country with a supported feed, used for the worldwide collection. */
+export const ALL_COLLECTION_GEOS = COUNTRIES.map((country) => country.geo);
+
+/**
+ * Countries the scheduled collector queries. Google Trends has no single
+ * worldwide feed, so "worldwide" means every supported country feed; the
+ * aggregate is what the Worldwide view ranks.
+ */
 export function collectionGeos(): string[] {
   const raw = process.env.TRENDRADAR_COLLECT_GEOS;
+  if (!raw) return ALL_COLLECTION_GEOS;
+
   const configured = raw
-    ? raw
-        .split(",")
-        .map((item) => item.trim().toUpperCase())
-        .filter(Boolean)
-    : [DEFAULT_GEO, "US", "GB", "AE"];
+    .split(",")
+    .map((item) => item.trim().toUpperCase())
+    .filter(Boolean);
+  if (configured.some((geo) => isGlobalGeo(geo))) return ALL_COLLECTION_GEOS;
+
   const supported = Array.from(new Set(configured.filter((geo) => isSupportedGeo(geo))));
-  return supported.length > 0 ? supported : [DEFAULT_GEO, "US", "GB", "AE"];
+  return supported.length > 0 ? supported : ALL_COLLECTION_GEOS;
+}
+
+/** Resolves a page/API geo param to a selectable view, falling back to the saved preference. */
+export function resolveGeo(requested: string | null | undefined, fallback: string | null | undefined): string {
+  if (requested && isGeoSelection(requested)) {
+    return isGlobalGeo(requested) ? WORLDWIDE_GEO : requested.toUpperCase();
+  }
+  const preferred = fallback ?? WORLDWIDE_GEO;
+  if (isGlobalGeo(preferred)) return WORLDWIDE_GEO;
+  return isSupportedGeo(preferred) ? preferred.toUpperCase() : DEFAULT_GEO;
+}
+
+/** Country-only pages cannot render the worldwide aggregate, so they use the default country. */
+export function resolveCountryGeo(requested: string | null | undefined, fallback: string | null | undefined): string {
+  if (requested && isSupportedGeo(requested)) return requested.toUpperCase();
+  const preferred = fallback ?? DEFAULT_GEO;
+  return isSupportedGeo(preferred) ? preferred.toUpperCase() : DEFAULT_GEO;
 }

@@ -67,7 +67,7 @@ export function TrendTable({
           <TableHead className="hidden xl:table-cell">Traffic est.</TableHead>
           <TableHead>Trend</TableHead>
           <TableHead className="hidden xl:table-cell">First detected</TableHead>
-          <TableHead className="hidden lg:table-cell">AI opportunity</TableHead>
+          <TableHead className="hidden whitespace-nowrap lg:table-cell">AI opportunity</TableHead>
           <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
@@ -118,9 +118,15 @@ export function TrendTable({
               <TableCell className="hidden whitespace-nowrap text-xs text-slate-500 xl:table-cell">
                 {formatDate(trend.firstDetectedAt)}
               </TableCell>
-              <TableCell className="hidden lg:table-cell">
+              <TableCell className="hidden whitespace-nowrap lg:table-cell">
                 {ideaCount > 0 ? (
-                  <Badge variant="success">{ideaCount} titles ready</Badge>
+                  <Badge
+                    variant="success"
+                    className="whitespace-nowrap"
+                    title={`${ideaCount} generated YouTube title${ideaCount === 1 ? "" : "s"} ready to review`}
+                  >
+                    {ideaCount} {ideaCount === 1 ? "title" : "titles"} ready
+                  </Badge>
                 ) : (
                   <span className="text-[11px] text-slate-300">—</span>
                 )}

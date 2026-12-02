@@ -1,10 +1,10 @@
 import type { UserSettings } from "@/lib/types";
-import { DEFAULT_GEO } from "@/lib/countries";
+import { WORLDWIDE_GEO } from "@/lib/countries";
 
 export function defaultSettings(userId: string): UserSettings {
   return {
     userId,
-    defaultGeo: DEFAULT_GEO,
+    defaultGeo: WORLDWIDE_GEO,
     defaultLanguage: "English",
     defaultTone: "Professional",
     defaultAudience: "General audience",

@@ -2,271 +2,150 @@
 
 **Know what's trending. Before everyone else.**
 
-TrendRadar is an AI-powered daily search intelligence platform. It collects Google Trends "Trending Now" RSS
-data on a schedule, stores every observation in Firestore, classifies keywords, tracks their trajectory and
-turns them into content opportunities with a local Hugging Face model by default.
+TrendRadar answers one question every day: *what is the world searching for right now, and what should I publish
+about it?*
 
-This is a working application, not a mockup: real collection, real persistence, real authentication and local AI
-inference without a hosted model token quota.
-
----
-
-## Stack
-
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js 16 (App Router), React 19, TypeScript |
-| Styling | Tailwind CSS 3, shadcn/ui primitives, Lucide icons |
-| Charts | Recharts |
-| Database | Firebase Firestore (Admin SDK on the server) |
-| Auth | Firebase Authentication — Google + email/password, exchanged for an HTTP-only session cookie |
-| AI | Transformers.js with local Hugging Face ONNX weights (local only — no hosted provider) |
-| Data source | Google Trends "Trending Now" RSS feed (`trends.google.com/trending/rss?geo=XX`) |
-| Hosting | Vercel (cron + serverless functions) or any Node host |
-| Scheduling | Vercel Cron (paid 10-min cadence) or the included GitHub Actions workflow (free) |
+It collects Google Trends "Trending Now" feeds around the clock, combines them into one worldwide view, sorts the
+keywords into categories, and turns the strongest ones into YouTube titles and keywords with an AI model that runs
+on your own machine.
 
 ---
 
-## Features
+## The idea
 
-- **Overview** — KPIs, activity/interest/category/country charts and the ranked trend table, all computed from
-  stored data.
-- **Today's Trends** — the current ranked list per country with save, generate-titles, history and detail actions.
-- **Explore Keywords** — search and filter by country, category (including your own custom categories), status,
-  date range, sort order and growth.
-- **Keyword detail** — rank history sparkline, observation table, source news, related queries, AI insight and
-  saved title sets.
-- **AI Title Generator** — 10 titles per request with search intent, description, related keywords and a content
-  angle; per-title relevance and TrendRadar's own quality score (explicitly *not* a Google ranking prediction).
-- **Daily Content Ideas** — top 20 eligible keywords × 5 titles per day, persisted once and reused; manual
-  regeneration and channel filters (Blog / YouTube / Social / News / Marketing).
-- **Categories** — default taxonomy plus user-defined keyword categories.
-- **Countries** — coverage per market, last run and last collection.
-- **Saved Trends** — saved keywords and saved titles.
-- **Trend History** — stored snapshots, run log (including failures) and observation counts.
-- **AI Insights** — meaning, why it may be trending, audience, opportunity, formats and business angle.
-- **Trend Alerts** — keyword/category/growth rules producing in-app notifications (optional email).
-- **Reports** — summary plus CSV export of stored observations.
-- **Settings** — profile, generation defaults, AI usage, storage backend and system status.
+Trends move fast and they are scattered. A search can be rising in one country and already peaking in another; a
+keyword can look big in one feed and ordinary everywhere else. Picking tomorrow's content from a single country
+list is guesswork.
 
----
+TrendRadar is built around three ideas:
 
-## Honest data policy
+1. **Look everywhere, rank once.** Google publishes trending searches per country, not as one global list.
+   TrendRadar reads every supported country feed and merges them into a single worldwide ranking, so the top of
+   the list is what is trending broadly — not just in one market.
+2. **Show the evidence, never filler.** Every rank, count and category comes from a stored collection. When there
+   is not enough history to say something, the app says "Insufficient data" instead of inventing a trend.
+3. **Turn a search into something publishable.** For any trending keyword you can generate YouTube titles and
+   related keywords, save them, and keep them next to the trend as it moves.
 
-This matters and is enforced in the code, not just the copy:
+## Who it is for
 
-- Google Trends RSS provides a **ranked list** and an **approximate traffic label** (`ht:approx_traffic`). It does
-  **not** provide exact search volumes, CPC, difficulty scores, a per-query category, or related queries.
-- TrendRadar never displays a number it did not collect. `rankIndex` is a derived 0–100 index from source rank;
-  `growthPct` compares approximate traffic labels between observations. Both are labelled as derived.
-- Trend classification needs at least **three** observations. Below that the UI shows **"Insufficient data"**.
-- AI quality scores are TrendRadar heuristics. The UI states they are not Google ranking predictions.
-- Local inference downloads public model weights from Hugging Face once and runs them on the app server. No Hugging Face inference token is needed.
-- AI screens never show fabricated output when the local model cannot be loaded.
-- No scraping of restricted interfaces, no CAPTCHA bypass, no rate-limit circumvention. Failures are logged and
-  retried with backoff.
+- Creators and channel owners deciding what to publish next.
+- SEO and content teams scanning for timely topics.
+- Small businesses and marketers who want a daily shortlist without a research team.
+- Anyone curious about what is genuinely breaking out worldwide.
 
 ---
 
-## Getting started
+## How you use it
+
+### 1. Open the Overview
+
+The Overview opens on **Worldwide** by default. It shows the combined top searches from every collected country
+feed, all ten categories with their keyword counts, and how many countries each keyword is trending in.
+
+Switch the country selector to a single market (India, United States, United Kingdom, and so on) when you need a
+local answer instead of the global one. Your choice stays in the link, so you can share the exact view.
+
+### 2. Read the list
+
+The worldwide table is a keyword shortlist. For each search you see:
+
+- its combined rank, built from how many country feeds carried it, then its best position in any one feed;
+- the category it falls into;
+- the countries and flags where it is trending;
+- the trend status (emerging, rising, accelerating, peaking, stable, declining);
+- the source's approximate traffic label.
+
+The table shows the top 100. Pick a category above the table to see that category's worldwide top 100, or use the
+search box to filter by keyword.
+
+### 3. Generate a title and keywords
+
+Each row has a **Generate top 3 titles** action at the top of the table, or a **Generate title** link per keyword.
+The app writes YouTube titles for the highest-ranked keywords that do not have one yet, saves them, and shows them
+in the table together with related search keywords.
+
+Because titles are generated on your own machine, expect roughly 15–30 seconds per keyword. Generated titles are
+stored and reused, so you only pay that time once per keyword; the next visit shows them immediately. The table
+also counts how many keywords already have a title.
+
+### 4. Go deeper when a keyword matters
+
+Open any keyword to see its rank history, the headlines behind it, related searches and an AI explanation of why
+it may be trending and who it serves. Save it, generate a full set of 10 title options with a content angle, or
+build a YouTube description, tags and hashtags from a chosen title.
+
+### 5. Keep a daily rhythm
+
+Open **Daily Content Ideas** for today's prepared ideas, **History** for what has been collected and when, and
+**Reports** for a summary you can export. Alerts let you flag keywords, categories or growth thresholds and get
+notified in the app when they appear.
+
+---
+
+## Worldwide by default
+
+Google does not publish a single global trending feed, so "worldwide" in TrendRadar means **every supported
+country feed, combined**. The hourly collection now reads every country in the supported list by default and
+merges the results, which is what fills the Worldwide view.
+
+The merge is deliberate: a keyword trending in many countries outranks a keyword that is only high in one. That is
+the "worldwide dominating" signal — the searches most likely to travel across markets, and therefore the safest
+basis for a title aimed at an international audience.
+
+Collection covers every supported market by default. When you want a local answer, pick a country from the selector
+on any page; the worldwide list stays available in the same menu.
+
+## Categories
+
+Every stored keyword is placed in one of ten categories by TrendRadar's own keyword classifier: Technology,
+Artificial Intelligence, Business, Finance, Education, Entertainment, Sports, Gaming, Health, and General for
+queries that match nothing specific. The Categories page lists all of them, including categories with no matches
+yet, and shows each one's share of the worldwide list. You can also create custom categories that group keywords by
+your own terms.
+
+## AI titles and keywords
+
+The title generator is local-only. It runs a small open model on the machine that serves the app: no API key, no
+hosted provider, and no per-request bill. It writes:
+
+- YouTube titles that must contain the search keyword verbatim;
+- a short content opportunity and a differentiating angle;
+- related search keywords you can use for tags and descriptions.
+
+Titles that ignore the keyword, or that invent a year the trend never mentioned, are discarded rather than shown.
+Quality scores are TrendRadar's own editorial estimate — not a prediction of views, virality or ranking.
+
+You can select a different local model in **Settings**; the choice is remembered per user.
+
+## What the numbers mean
+
+- The source publishes a ranked list and an approximate traffic label, not exact search volume. TrendRadar never
+  shows a number it did not collect.
+- The popularity index and growth percentages are derived from the source's rank and traffic label, and are
+  labelled as derived.
+- A trend needs at least three observations before TrendRadar assigns an emerging/rising/peaking status. Until
+  then it shows "Insufficient data".
+- The next-day movers card is a projection from stored position, consistency and rank change. It is explicitly
+  not a Google forecast.
+- When a model or a feed fails, the app says so instead of filling the gap with placeholder content.
+
+## Run it
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in what you have
-npm run dev                  # http://127.0.0.1:3000
+npm run dev
 ```
 
-Local Qwen3 0.6B inference is the default for CPU compatibility. The first AI request downloads about 550 MB of
-ONNX weights from Hugging Face into the local cache; larger model overrides may require several gigabytes. Later requests reuse the cached model and do not
-consume hosted inference tokens. Speed depends on your CPU/GPU. The app uses local trend retrieval (top three
-lexically relevant stored trends) to ground titles and insights without calling an embeddings service.
-Local inference requires a persistent Node.js server; it is not suitable for Vercel serverless functions. Run the
-app on a machine or container that stays up, or host a dedicated inference service separately. There is no hosted
-AI fallback: the app never calls Gemini or any other model API, and no API key is needed.
+Open the URL printed in the terminal, sign in, and press **Collect** on the Overview if no trends are stored yet.
+The first AI request downloads the model once (about 550 MB); later requests reuse it.
 
-The model each user picks is stored in Firestore (`aiConfig/{userId}`) from **Settings → Local AI model** and is
-resolved server-side before every generation. Per-minute request throttles still apply.
+An hourly job keeps collection running. On a hosted deployment it is triggered by the built-in scheduler or the
+included GitHub Actions workflow; the view stays current without opening the app.
 
-Without Firebase credentials the app runs in **demo mode** using a local JSON store (`.data/trendradar.json`) and a
-demo session, so you can try the whole UI immediately. A banner makes this explicit. Demo sessions are refused
-automatically once Firebase Admin is configured.
+## Good to know
 
-### Daily top searches and projections
-
-Every hourly collection merges into `dailyTop/{geo}_{YYYY-MM-DD}` in Firestore (or the local store in demo mode).
-Each document keeps the day's UTC hours that contributed and the top 20 keywords with their best rank, latest
-rank, appearance count, category and the source's approximate traffic label.
-
-The dashboard's **Daily top searches and next-day movers** card reads those documents. Once at least one earlier
-day exists, `src/lib/prediction.ts` ranks likely movers from three stored facts only — today's best feed position,
-how many of today's hourly collections the keyword appeared in, and its best-rank change against the most recent
-stored day — and shows a confidence label. It is explicitly a projection from TrendRadar's own observations, not a
-Google forecast, and it stays empty (with an explanation) until enough history exists. Each projection links to
-the title generator, which uses the stored trend context for that keyword.
-
-### First data
-
-Open **Overview** and press **Collect**, or:
-
-```bash
-curl -X POST http://127.0.0.1:3000/api/cron/collect
-```
-
-(In development the cron endpoints are open; in production they require `CRON_SECRET`.)
-
-Trend statuses stay "Insufficient data" until a keyword has been seen three times — that is expected.
-
----
-
-## Environment variables
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | For real auth | Firebase web config |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | For real auth | Firebase web config |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | For real auth | Firebase web config |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | For real auth | Firebase web config |
-| `FIREBASE_PROJECT_ID` | For real auth | Admin SDK |
-| `FIREBASE_CLIENT_EMAIL` | For real auth | Admin SDK service account email |
-| `FIREBASE_PRIVATE_KEY` | For real auth | Admin SDK private key (keep `\n` escapes; quoted) |
-| `HF_LOCAL_MODEL` | No | Default local model: `onnx-community/Qwen3-0.6B-ONNX`, downloaded and run by Transformers.js. No Hugging Face API token is needed. Users can override it in Settings; the override is stored in Firestore. |
-| `CRON_SECRET` | Production | Bearer secret for `/api/cron/*` |
-| `TRENDRADAR_COLLECT_GEOS` | No | Comma-separated geo codes, default `IN,US,GB,AE` |
-| `TRENDRADAR_AI_DAILY_LIMIT` | No | Per-user daily AI request cap, default `40` |
-| `RESEND_API_KEY` | No | Enables alert emails |
-| `ALERT_FROM_EMAIL` | No | Verified sender for alert emails |
-| `TRENDRADAR_DATA_DIR` | No | Local store directory override |
-
-Never expose `FIREBASE_PRIVATE_KEY`, `CRON_SECRET` or `RESEND_API_KEY` to the browser.
-
-### Per-user local model
-
-All generation is local. **Settings → Local AI model** lets each user pick the Hugging Face model id used for their
-requests:
-
-- stored in Firestore (`aiConfig/{userId}`) and read by the server before every generation,
-- falls back to `HF_LOCAL_MODEL` until the user saves their own,
-- removable at any time with **Use default**.
-
-The model is loaded with transformers.js on this server (CPU, ONNX). The first generation after a change downloads
-the weights; later requests reuse the loaded pipeline. No key or token is stored, because none is needed. In demo
-mode the choice is written to `.data/trendradar.json`, which is gitignored.
-
----
-
-## Firebase setup
-
-1. Create a Firebase project, enable **Authentication → Google** and **Email/Password**.
-2. Create a **Firestore** database (production mode).
-3. Create a service account (Project settings → Service accounts → Generate new private key) and copy its
-   `project_id`, `client_email` and `private_key` into the env vars above.
-4. Add your deployment domain (and `localhost`) under **Authentication → Settings → Authorized domains**.
-5. Deploy security rules and indexes:
-
-```bash
-firebase deploy --only firestore:rules,firestore:indexes
-```
-
-`firestore.rules` (included) makes market data readable to signed-in users and keeps every user-owned collection
-(`savedTrends`, `savedTitles`, `titleSets`, `insights`, `alerts`, `notifications`, `settings`, `usage`,
-`customCategories`) scoped to its owner. All writes to market data happen server-side with the Admin SDK, which
-bypasses rules, so clients cannot mutate shared trends.
-
-Queries are written to avoid composite indexes; `firestore.indexes.json` is intentionally empty.
-
----
-
-## Auth model
-
-Sign-in happens client-side with the Firebase SDK. The ID token is POSTed to `/api/auth/session`, which verifies it
-and sets an **HTTP-only** cookie (`tr_session`). Server components and API routes read the cookie via the Admin
-SDK. There is no middleware because `firebase-admin` is not edge-safe; `(app)/layout.tsx` calls `requireUser()`.
-
-Demo mode uses a `d:` session prefix and is only accepted when Firebase Admin is **not** configured.
-
----
-
-## Scheduling collection
-
-Collection runs hourly, around the clock, and each run updates a date-wise record of the day's top searches.
-
-**Vercel Cron** (`vercel.json`):
-
-- `/api/cron/collect` — `0 * * * *` (top of every hour). On Vercel's Hobby plan cron jobs run at most once per day, so
-  hourly collection requires a Pro plan; Vercel sends `Authorization: Bearer $CRON_SECRET` automatically.
-- `/api/cron/daily-ideas` — `0 3 * * *`, generates the day's content ideas once.
-
-**GitHub Actions (free alternative)** — `.github/workflows/collect.yml` calls your deployment every hour.
-Add repository secrets `APP_URL` (e.g. `https://your-app.vercel.app`) and `CRON_SECRET`, and note that GitHub
-schedules can be delayed by a few minutes under load. The workflow accepts `APP_URL` with or without a trailing
-slash, or without the `https://` prefix.
-
-If the run fails within a few seconds, the job log names the side to fix:
-
-| Log line | Fix |
-| --- | --- |
-| `APP_URL repository secret is not set` / `CRON_SECRET repository secret is not set` | Add the secret under **Settings → Secrets and variables → Actions**. |
-| `HTTP 401` with `"hint": "CRON_SECRET is not set on this deployment…"` | Add `CRON_SECRET` in **Vercel → Project Settings → Environment Variables**, then redeploy. |
-| `HTTP 401` with `"hint": "The bearer token does not match…"` | The two values differ. Copy the Vercel value into the GitHub secret. |
-| `HTTP 401` returning a Vercel login page (`Authentication required`) | Deployment Protection is on. Create a **Protection Bypass for Automation** secret in Vercel and add it as the repository secret `VERCEL_PROTECTION_BYPASS`. |
-| `Could not reach …` | `APP_URL` is not the deployed URL (no localhost, no preview URL). |
-
-If the deployment is protected, set `VERCEL_PROTECTION_BYPASS`; the workflow then sends
-`x-vercel-protection-bypass` with the request. You can also start a run manually from the Actions tab and
-override the URL in the **Run workflow** form.
-
-Both paths are idempotent: a run that finds the same keywords updates existing trend documents instead of
-duplicating them.
-
----
-
-## API routes
-
-| Route | Method | Purpose |
-| --- | --- | --- |
-| `/api/auth/session` | POST, DELETE | Exchange ID token / sign out |
-| `/api/auth/demo` | POST | Demo session (only without Admin credentials) |
-| `/api/trends` | GET | Filtered trend list |
-| `/api/collect` | POST | Signed-in one-off collection |
-| `/api/cron/collect` | GET/POST | Scheduled collection (secret) |
-| `/api/cron/daily-ideas` | GET/POST | Daily content ideas job (secret) |
-| `/api/titles` | POST | Generate a title set |
-| `/api/titles/save` | GET/POST/DELETE | Saved titles |
-| `/api/insights` | GET/POST | Trend insights |
-| `/api/content-ideas` | GET/POST | Daily ideas |
-| `/api/saved` | GET/POST/DELETE | Saved keywords |
-| `/api/alerts` | GET/POST/PATCH/DELETE | Alert rules |
-| `/api/categories` | GET/POST/DELETE | Custom categories |
-| `/api/settings` | GET/PUT | User settings |
-| `/api/reports/export` | GET | CSV export |
-| `/api/health` | GET | Health probe |
-
----
-
-## Deploying to Vercel
-
-1. Push the repository to GitHub.
-2. Import it in Vercel (framework preset: Next.js — no build overrides needed).
-3. Add the environment variables above; set `FIREBASE_PRIVATE_KEY` with real newlines (`\n`) preserved.
-4. Deploy. Then run one collection from the deployed app and confirm the Overview KPIs populate.
-5. Add the Vercel domain to Firebase authorized domains so Google sign-in works.
-
-### Notes and limitations
-
-- Multi-country collection multiplies function invocations. Default to `IN,US,GB,AE`; narrow it if you are near
-  free-tier limits.
-- The local JSON store is for development only — Vercel's filesystem is ephemeral, so production needs Firestore.
-- No email provider means alerts stay in-app; the UI says so rather than implying delivery.
-- The Firebase client SDK is only loaded for the sign-in form; all data access is server-side.
-
----
-
-## Scripts
-
-```bash
-npm run dev        # development server
-npm run build      # production build
-npm run start      # run the production build
-npm run typecheck  # tsc --noEmit
-npm run lint       # eslint
-```
+- Local AI needs a machine that stays on while you generate. It is intentionally not a hosted model.
+- Without sign-in credentials configured, the app opens in demo mode with a local sample store so you can explore
+  the whole interface.
+- Coverage grows with each run. A brand-new install starts empty and fills in as collections complete.

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { getQuota } from "@/lib/ai/quota";
 import { hasAiAccess, isLocalAiProvider } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
-import { DEFAULT_GEO, isSupportedGeo } from "@/lib/countries";
+import { resolveCountryGeo } from "@/lib/countries";
 import { getStore } from "@/lib/store";
 import { utcDateKey } from "@/lib/store/dates";
 
@@ -23,7 +23,7 @@ export default async function ContentIdeasPage({
   const user = await requireUser("/content-ideas");
   const params = await searchParams;
   const settings = await getStore().getSettings(user.uid);
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
+  const geo = resolveCountryGeo(params.geo, settings.defaultGeo);
   const date = utcDateKey();
 
   const store = getStore();

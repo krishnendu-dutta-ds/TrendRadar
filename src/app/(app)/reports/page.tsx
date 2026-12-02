@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { requireUser } from "@/lib/auth";
 import { getCategory } from "@/lib/categories";
-import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
+import { getCountry, resolveCountryGeo } from "@/lib/countries";
 import { getReportsData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
 import { formatDateTime, formatNumber } from "@/lib/utils";
@@ -34,7 +34,7 @@ export default async function ReportsPage({
   const user = await requireUser("/reports");
   const params = await searchParams;
   const settings = await getStore().getSettings(user.uid);
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
+  const geo = resolveCountryGeo(params.geo, settings.defaultGeo);
   const days = Math.min(Math.max(Number.parseInt(params.days ?? "7", 10) || 7, 1), 30);
   const country = getCountry(geo);
 

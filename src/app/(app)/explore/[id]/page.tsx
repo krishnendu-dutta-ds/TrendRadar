@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasAiAccess } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
+import { EnglishQuery } from "@/components/explore/english-query";
 import { getCategory } from "@/lib/categories";
 import { countryFlag, countryName } from "@/lib/countries";
 import { getTrendPageData } from "@/lib/data/queries";
@@ -25,7 +26,11 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const data = await getTrendPageData("anonymous", id).catch(() => null);
-  return { title: data ? data.trend.query : "Keyword" };
+  if (!data) {
+    return { title: "Keyword" };
+  }
+  const cachedEnglish = data.trend.englishQuery ?? null;
+  return { title: cachedEnglish ? `${data.trend.query} (${cachedEnglish})` : data.trend.query };
 }
 
 export default async function TrendDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,6 +59,7 @@ export default async function TrendDetailPage({ params }: { params: Promise<{ id
           </Link>
           <h1 className="text-xl font-semibold capitalize tracking-tight text-slate-900 sm:text-2xl">
             {trend.query}
+            <EnglishQuery trendId={trend.id} keyword={trend.query} initial={trend.englishQuery ?? null} />
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${category.accent}`}>

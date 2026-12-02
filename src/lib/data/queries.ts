@@ -2,6 +2,7 @@ import { ALL_CATEGORIES, getCategory } from "@/lib/categories";
 import { collectionGeos, countryFlag, countryName, DEFAULT_GEO } from "@/lib/countries";
 import { getStore } from "@/lib/store";
 import { utcDateKey } from "@/lib/store/dates";
+import { buildGlobalTrends, type GlobalTrendData } from "@/lib/global-trends";
 import { computeProjections, type ProjectionResult } from "@/lib/prediction";
 import { buildActivitySeries, categoryDistribution, isHotStatus, type ActivityPoint } from "@/lib/trend-analysis";
 import type {
@@ -14,7 +15,7 @@ import type {
   Trend,
   TrendStatus,
 } from "@/lib/types";
-import { isoDaysAgo, startOfDay } from "@/lib/utils";
+import { isoDaysAgo, normalizeQuery, startOfDay } from "@/lib/utils";
 
 export interface KpiSet {
   totalKeywords: number;
@@ -178,6 +179,105 @@ export async function getDashboardData(options: {
     dailyTop,
     projections: computeProjections(dailyHistory, dailyTop),
     hasData: trends.length > 0,
+  };
+}
+
+export interface GlobalYouTubeTitle {
+  text: string;
+  model: string;
+  /** Where the stored generation came from. */
+  source: "ideas" | "titles";
+  qualityScore: number | null;
+  keywords: string[];
+  createdAt: string;
+}
+
+export interface GlobalOverviewData extends GlobalTrendData {
+  savedTrendIds: string[];
+  /** Stored YouTube titles keyed by normalized keyword. */
+  youtubeTitles: Record<string, GlobalYouTubeTitle>;
+  lastRun: CollectionRun | null;
+}
+
+/**
+ * Worldwide view: combines every country feed collected in the last day. The
+ * Google Trends RSS feed is per country, so a global list is an aggregate of
+ * stored feeds, ranked by how widely each keyword trended.
+ */
+export async function getGlobalOverviewData(options: {
+  userId: string;
+  category?: string;
+  search?: string;
+}): Promise<GlobalOverviewData> {
+  const store = getStore();
+  const since = isoDaysAgo(1);
+  const summaries = await store.listGeoSummaries();
+  const recentCutoff = Date.now() - 36 * 60 * 60 * 1000;
+
+  const geos = new Set<string>();
+  for (const summary of summaries) {
+    if (!summary.collectedAt) continue;
+    if (new Date(summary.collectedAt).getTime() >= recentCutoff) geos.add(summary.geo);
+  }
+  // Before the first worldwide run, fall back to the configured feed list.
+  if (geos.size === 0) for (const geo of collectionGeos()) geos.add(geo);
+
+  const [perGeo, saved, runs, ideaList, titleSets] = await Promise.all([
+    Promise.all(
+      [...geos].map(async (geo) => ({
+        geo,
+        trends: (await store.listTrends({ geo, since, limit: 200 })).items,
+      })),
+    ),
+    store.listSaved(options.userId),
+    store.listRuns(1),
+    store.listContentIdeas({ limit: 80 }),
+    store.listTitleSets(options.userId, 40),
+  ]);
+
+  // Generated YouTube titles are joined by keyword so the global table can show
+  // what already exists instead of generating the same keyword twice.
+  const youtubeTitles: Record<string, GlobalYouTubeTitle> = {};
+
+  for (const set of titleSets) {
+    if (set.contentType !== "youtube") continue;
+    const best = [...set.titles].sort((a, b) => b.qualityScore - a.qualityScore)[0];
+    if (!best?.text) continue;
+    const key = normalizeQuery(set.keyword);
+    const current = youtubeTitles[key];
+    if (current && new Date(current.createdAt).getTime() >= new Date(set.createdAt).getTime()) continue;
+    youtubeTitles[key] = {
+      text: best.text,
+      model: set.model,
+      source: "titles",
+      qualityScore: best.qualityScore,
+      keywords: [],
+      createdAt: set.createdAt,
+    };
+  }
+
+  for (const idea of ideaList) {
+    const title = [...idea.titles]
+      .filter((entry) => entry.contentType === "youtube" && entry.text)
+      .sort((a, b) => b.qualityScore - a.qualityScore)[0];
+    if (!title) continue;
+    const key = normalizeQuery(idea.keyword);
+    if (youtubeTitles[key]) continue;
+    youtubeTitles[key] = {
+      text: title.text,
+      model: idea.model,
+      source: "ideas",
+      qualityScore: title.qualityScore,
+      keywords: idea.keywords ?? [],
+      createdAt: idea.createdAt,
+    };
+  }
+
+  return {
+    ...buildGlobalTrends({ perGeo, category: options.category, search: options.search }),
+    savedTrendIds: saved.map((item) => item.trendId),
+    youtubeTitles,
+    lastRun: runs[0] ?? null,
   };
 }
 

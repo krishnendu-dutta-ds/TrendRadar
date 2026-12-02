@@ -33,6 +33,8 @@ export interface Trend {
   id: string;
   query: string;
   normalizedQuery: string;
+  /** Cached English rendering of `query` from the local translation model; null when none was needed or the translation is unknown. */
+  englishQuery?: string | null;
   geo: string;
   country: string;
   /** TrendRadar's own classifier label (sources in the RSS feed do not provide one). */
@@ -189,6 +191,8 @@ export interface ContentIdea {
   opportunity: string;
   angle: string;
   titles: ContentIdeaTitle[];
+  /** Related search keywords suggested with the titles, when generated. */
+  keywords?: string[];
   model: string;
   createdAt: string;
 }
@@ -228,6 +232,8 @@ export interface Notification {
 export interface UserSettings {
   userId: string;
   defaultGeo: string;
+  /** True once the user saved settings; until then the Worldwide view is the default. */
+  defaultGeoCustomized?: boolean;
   defaultLanguage: string;
   defaultTone: string;
   defaultAudience: string;

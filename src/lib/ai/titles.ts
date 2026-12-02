@@ -1,5 +1,6 @@
 import { CONTENT_TYPES } from "@/lib/settings";
 import type { ContentType, GeneratedTitle } from "@/lib/types";
+import { normalizeQuery } from "@/lib/utils";
 import { AiRequestError, generateJson, mapWithConcurrency } from "./provider";
 
 export interface TitleRequest {
@@ -269,6 +270,101 @@ Return only JSON in this shape:
   };
 
   return { ...result, model: first.model };
+}
+
+const QUICK_YOUTUBE_SYSTEM = `You write YouTube titles for trending search keywords.
+Rules:
+- Never invent facts, dates, statistics or quotes about the news.
+- Never promise views, virality, or a particular search ranking.
+- Stay internationally applicable: do not assume a country, region, currency or law unless the keyword names one.
+- Return ONLY valid JSON.`;
+
+export interface QuickYoutubeTitlesResult {
+  titles: { text: string; qualityScore: number }[];
+  opportunity: string;
+  angle: string;
+  relatedKeywords: string[];
+  model: string;
+}
+
+/**
+ * One model pass per keyword: a few YouTube titles plus the editorial angle.
+ * Used by the worldwide table action, so it stays fast enough to complete for
+ * a handful of keywords in a single request.
+ */
+export async function generateQuickYoutubeTitles(
+  input: { keyword: string; category?: string; contextTitles?: string[] },
+  model?: string | null,
+): Promise<QuickYoutubeTitlesResult> {
+  const context =
+    input.contextTitles && input.contextTitles.length > 0
+      ? `\nRelated stored headlines (background only; do not copy them):\n- ${input.contextTitles.slice(0, 2).join("\n- ")}`
+      : "";
+
+  const { data, model: usedModel } = await generateJson<unknown>({
+    system: QUICK_YOUTUBE_SYSTEM,
+    prompt: `Trending search keyword: "${input.keyword}"
+Category: ${input.category ?? "general"}${context}
+
+Write exactly 3 YouTube video title options for this exact keyword, aimed at a worldwide audience.
+Each title MUST contain the keyword "${input.keyword}" verbatim. Never change, translate or drop the keyword; if you cannot use it, return an empty titles array.
+
+Return JSON:
+{
+  "titles": [
+    { "text": "YouTube title under 70 characters", "qualityScore": 0-100 }
+  ],
+  "opportunity": "1-2 sentences on the content opportunity behind this search",
+  "angle": "1-2 sentences on an angle that would differentiate the video",
+  "relatedKeywords": ["5-8 realistic related search keywords"]
+}
+qualityScore is your own editorial estimate of clarity and click-worthiness. It is NOT a ranking prediction.`,
+    temperature: 0.75,
+    maxOutputTokens: 700,
+    model,
+  });
+
+  if (!data || typeof data !== "object") {
+    throw new AiRequestError("The local model returned an invalid YouTube title response.");
+  }
+  const payload = data as Record<string, unknown>;
+  const rawTitles = Array.isArray(payload.titles) ? payload.titles : [];
+  const titles = rawTitles
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const item = entry as Record<string, unknown>;
+      const text = asString(item.text);
+      if (!text) return null;
+      return { text, qualityScore: clampScore(item.qualityScore, 70) };
+    })
+    .filter((entry): entry is { text: string; qualityScore: number } => entry !== null)
+    .slice(0, 3);
+
+  const opportunity = asString(payload.opportunity);
+  const angle = asString(payload.angle);
+  const relatedKeywords = asStringArray(payload.relatedKeywords, 8);
+
+  // Drop titles that ignore the keyword: the local model can drift off-topic
+  // on multilingual keywords, and an unrelated title is worse than none.
+  const needle = normalizeQuery(input.keyword);
+  const relevant = titles.filter((title) => normalizeQuery(title.text).includes(needle));
+
+  // Reject titles that invent a year the keyword or context never mentioned
+  // (the small model likes adding stale "2023 Edition" style claims).
+  const contextYears = new Set(
+    `${input.keyword} ${(input.contextTitles ?? []).join(" ")}`.match(/\b(19|20)\d{2}\b/g) ?? [],
+  );
+  const grounded = relevant.filter((title) =>
+    (title.text.match(/\b(19|20)\d{2}\b/g) ?? []).every((year) => contextYears.has(year)),
+  );
+
+  if (grounded.length === 0 || !opportunity || !angle) {
+    throw new AiRequestError(
+      `The local model did not return titles containing "${input.keyword}". Try a more specific keyword or a larger local model.`,
+    );
+  }
+
+  return { titles: grounded, opportunity, angle, relatedKeywords, model: usedModel };
 }
 
 /** Generates daily content ideas (5 titles) for many keywords with concurrency. */

@@ -8,11 +8,13 @@ import { CountryChart } from "@/components/charts/country-chart";
 import { InterestChart } from "@/components/charts/interest-chart";
 import { CollectButton } from "@/components/dashboard/collect-button";
 import { DailyIdeasPreview } from "@/components/dashboard/daily-ideas-preview";
+import { GenerateGlobalTitles } from "@/components/dashboard/generate-global-titles";
 import { EmptyState } from "@/components/shared/empty-state";
 import { KpiCard } from "@/components/shared/kpi-card";
 import { CountrySelect } from "@/components/shared/country-select";
 import { RangeSelect } from "@/components/shared/range-select";
 import { SearchField } from "@/components/shared/search-field";
+import { GlobalTrendTable } from "@/components/trends/global-trend-table";
 import { TrendTable } from "@/components/trends/trend-table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,10 +22,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasAiAccess } from "@/lib/ai/provider";
 import { requireUser } from "@/lib/auth";
-import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
-import { getDashboardData } from "@/lib/data/queries";
+import { getCategory, isSystemCategory } from "@/lib/categories";
+import {
+  getCountry,
+  isGlobalGeo,
+  resolveCountryGeo,
+  resolveGeo,
+  WORLDWIDE_GEO,
+} from "@/lib/countries";
+import { getDashboardData, getGlobalOverviewData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
-import { formatDateTime, formatNumber } from "@/lib/utils";
+import { cn, formatDateTime, formatNumber, formatRelative } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Overview" };
 export const dynamic = "force-dynamic";
@@ -48,18 +57,12 @@ function greeting(timezone: string): string {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ geo?: string; days?: string }>;
+  searchParams: Promise<{ geo?: string; days?: string; category?: string; search?: string }>;
 }) {
   const user = await requireUser("/dashboard");
   const params = await searchParams;
   const settings = await getStore().getSettings(user.uid);
 
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
-  const days = Math.min(Math.max(Number.parseInt(params.days ?? "7", 10) || 7, 1), 30);
-
-  const data = await getDashboardData({ userId: user.uid, geo, days });
-  const aiConfigured = await hasAiAccess(user.uid);
-  const country = getCountry(geo);
   const displayName = user.name?.split(" ")[0] ?? "there";
   const today = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
@@ -67,6 +70,224 @@ export default async function DashboardPage({
     day: "numeric",
     year: "numeric",
   }).format(new Date());
+
+  // Until the user saves a default country, the Overview starts worldwide.
+  const preferredGeo = settings.defaultGeoCustomized ? settings.defaultGeo : WORLDWIDE_GEO;
+  const requestedGeo = resolveGeo(params.geo, preferredGeo);
+
+  // Worldwide view: Google Trends publishes per-country feeds, so the global
+  // list is an aggregate of every country feed stored in the last day.
+  if (isGlobalGeo(requestedGeo)) {
+    const category = params.category && isSystemCategory(params.category) ? params.category : "all";
+    const search = params.search?.trim() ?? "";
+    const global = await getGlobalOverviewData({ userId: user.uid, category, search });
+    const activeCategory = getCategory(category);
+    const covered = global.categories.filter((entry) => entry.count > 0).length;
+    const feeds = global.contributing
+      .map((entry) => `${entry.flag} ${entry.name} (${entry.count})`)
+      .join(" · ");
+    const titlesReady = global.items.filter((item) => global.youtubeTitles[item.normalizedQuery]).length;
+    const missingTitles = global.items
+      .filter((item) => !global.youtubeTitles[item.normalizedQuery])
+      .slice(0, 3)
+      .map((item) => ({ keyword: item.query, trendId: item.trendId }));
+    const categoryHref = (value: string): string => {
+      const query = new URLSearchParams();
+      query.set("geo", WORLDWIDE_GEO);
+      if (value !== "all") query.set("category", value);
+      if (search) query.set("search", search);
+      return `/dashboard?${query.toString()}`;
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+              {greeting(settings.timezone)}, {displayName}
+            </h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
+              <span>{today}</span>
+              <span className="text-slate-300">·</span>
+              <span className="inline-flex items-center gap-1">
+                <Globe className="h-3.5 w-3.5" /> 🌍 Worldwide
+              </span>
+              <span className="text-slate-300">·</span>
+              <span>
+                {global.lastUpdated
+                  ? `Combined feeds updated ${formatRelative(global.lastUpdated)}`
+                  : "No country feed stored in the last 24 hours"}
+              </span>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              className="w-full sm:w-[230px]"
+              defaultValue={search}
+              placeholder="Search global keywords…"
+            />
+            <CountrySelect value={WORLDWIDE_GEO} includeWorldwide />
+            <CollectButton label="Collect all countries" />
+          </div>
+        </div>
+
+        {global.contributing.length > 0 && (
+          <p className="rounded-lg border border-border/70 bg-white px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+            <span className="font-medium text-slate-700">Feeds included:</span> {feeds}. Google Trends publishes
+            trending searches per country, so this list combines the stored country feeds instead of a single
+            global feed.
+          </p>
+        )}
+
+        {!global.hasData ? (
+          <div className="space-y-4">
+            <Alert variant="info">
+              <Radar />
+              <AlertDescription>
+                No country feed has stored trending searches in the last 24 hours. The worldwide view is combined
+                from per-country Google Trends feeds, so it needs at least one recent collection.
+              </AlertDescription>
+            </Alert>
+            <EmptyState
+              icon={Flame}
+              title="No global trends in the last 24 hours"
+              description="Collect all configured countries to build a worldwide list, or switch to a single country to collect it directly."
+              action={<CollectButton label="Collect all countries" />}
+            />
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <KpiCard
+                label="Global keywords"
+                value={formatNumber(global.totalKeywords)}
+                hint="Distinct keywords across every stored country feed in the last 24 hours."
+                icon={Flame}
+              />
+              <KpiCard
+                label="Country feeds"
+                value={formatNumber(global.contributing.length)}
+                hint="Countries that contributed to this worldwide list."
+                icon={Globe}
+                tone="amber"
+              />
+              <KpiCard
+                label="Rising trends"
+                value={formatNumber(global.rising)}
+                hint="Emerging, rising or accelerating in at least one country feed."
+                icon={TrendingUp}
+                tone="emerald"
+              />
+              <KpiCard
+                label="Categories with data"
+                value={`${covered} / ${global.categories.length}`}
+                hint="Every category is listed below, including the ones with no matches yet."
+                icon={Target}
+                tone="violet"
+              />
+            </div>
+
+            <Card>
+              <CardHeader className="flex-row items-start justify-between space-y-0">
+                <div>
+                  <CardTitle>All categories</CardTitle>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Counts cover every stored country feed. Choose a category to see its worldwide top 100.
+                  </p>
+                </div>
+                {category !== "all" && (
+                  <Button asChild variant="ghost" size="sm" className="text-xs text-brand-600">
+                    <Link href={categoryHref("all")}>Show all categories</Link>
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent>
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+                  {global.categories.map((entry) => {
+                    const share =
+                      global.totalKeywords > 0 ? Math.round((entry.count / global.totalKeywords) * 100) : 0;
+                    const active = category === entry.category;
+                    return (
+                      <Link
+                        key={entry.category}
+                        href={categoryHref(entry.category)}
+                        className={cn(
+                          "rounded-xl border p-3 transition-colors",
+                          active
+                            ? "border-brand-300 bg-brand-50/60"
+                            : "border-border/70 bg-white hover:border-slate-300",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+                            {entry.label}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-900">{entry.count}</span>
+                        </div>
+                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full"
+                            style={{ width: `${share}%`, backgroundColor: entry.color }}
+                          />
+                        </div>
+                        <p className="mt-1 text-[10px] text-slate-400">{share}% of global keywords</p>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex-row items-start justify-between space-y-0">
+                <div>
+                  <CardTitle>
+                    {category === "all"
+                      ? "Global top searches & trending YouTube titles"
+                      : `${activeCategory.label} · worldwide top searches & YouTube titles`}
+                  </CardTitle>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Combined rank across {global.contributing.length} country feed
+                    {global.contributing.length === 1 ? "" : "s"}: keywords carried by more countries rank higher,
+                    then by best position and the source&apos;s traffic label. Showing {global.items.length} of{" "}
+                    {global.totalKeywords} keywords. YouTube titles are generated by your local model and reused from
+                    stored runs; keywords without one link to generation.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <GenerateGlobalTitles keywords={missingTitles} />
+                  <Badge variant="muted">Top {global.items.length}</Badge>
+                  <Badge variant="secondary">{titlesReady} YouTube title{titlesReady === 1 ? "" : "s"}</Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="px-0 pb-0">
+                <GlobalTrendTable
+                  items={global.items}
+                  savedIds={global.savedTrendIds}
+                  youtubeTitles={global.youtubeTitles}
+                />
+              </CardContent>
+            </Card>
+
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              The worldwide view is TrendRadar&apos;s aggregate of stored country feeds, not a Google global
+              ranking. Categories are assigned by TrendRadar&apos;s own keyword classifier; unmatched keywords are
+              stored as {getCategory("general").label}.{feeds && ` Sources: ${feeds}.`}
+            </p>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const geo = resolveCountryGeo(params.geo, preferredGeo);
+  const days = Math.min(Math.max(Number.parseInt(params.days ?? "7", 10) || 7, 1), 30);
+
+  const data = await getDashboardData({ userId: user.uid, geo, days });
+  const aiConfigured = await hasAiAccess(user.uid);
+  const country = getCountry(geo);
 
   const lastCollected = data.latestSnapshot?.collectedAt ?? null;
 
@@ -95,7 +316,7 @@ export default async function DashboardPage({
 
         <div className="flex flex-wrap items-center gap-2">
           <SearchField className="w-full sm:w-[230px]" />
-          <CountrySelect value={geo} />
+          <CountrySelect value={geo} includeWorldwide />
           <RangeSelect value={String(days)} />
           <CollectButton geo={geo} />
         </div>

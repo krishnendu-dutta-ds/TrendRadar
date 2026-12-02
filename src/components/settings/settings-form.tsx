@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/sonner";
-import { COUNTRIES } from "@/lib/countries";
+import { COUNTRIES, WORLDWIDE_GEO } from "@/lib/countries";
 import { CONTENT_TYPES, LANGUAGES, TONES } from "@/lib/settings";
 import type { ContentType } from "@/lib/types";
 
@@ -71,6 +71,7 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={WORLDWIDE_GEO}>🌍 Worldwide (all feeds)</SelectItem>
               {COUNTRIES.map((country) => (
                 <SelectItem key={country.geo} value={country.geo}>
                   {country.flag} {country.name}

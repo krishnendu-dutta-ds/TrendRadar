@@ -152,6 +152,7 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
       id,
       query: item.query,
       normalizedQuery: normalizeQuery(item.query),
+      englishQuery: previous ? previous.englishQuery ?? null : null,
       geo,
       country: countryName(geo),
       category,
@@ -301,9 +302,13 @@ export async function collectGeo(geo: string): Promise<CollectGeoResult> {
   return { run, trends: savedTrends };
 }
 
+/** Feeds fetched in parallel; keeps a worldwide run inside a serverless timeout. */
+const CONCURRENT_FEEDS = 3;
+
 /**
- * Collects every configured country. Failures in one country never block the
- * others; each attempt is logged to collectionRuns with its error message.
+ * Collects every configured country (the whole supported list by default, i.e.
+ * the worldwide aggregate). Failures in one country never block the others;
+ * each attempt is logged to collectionRuns with its error message.
  */
 export async function collectAll(geos?: string[]): Promise<CollectAllResult> {
   const targets = geos && geos.length > 0 ? geos : collectionGeos();
@@ -311,11 +316,14 @@ export async function collectAll(geos?: string[]): Promise<CollectAllResult> {
   const trends: Trend[] = [];
   const errors: string[] = [];
 
-  for (const geo of targets) {
-    const result = await collectGeo(geo);
-    runs.push(result.run);
-    trends.push(...result.trends);
-    if (!result.run.ok && result.run.error) errors.push(`${geo}: ${result.run.error}`);
+  for (let start = 0; start < targets.length; start += CONCURRENT_FEEDS) {
+    const batch = targets.slice(start, start + CONCURRENT_FEEDS);
+    const results = await Promise.all(batch.map((geo) => collectGeo(geo)));
+    for (const result of results) {
+      runs.push(result.run);
+      trends.push(...result.trends);
+      if (!result.run.ok && result.run.error) errors.push(`${result.run.geo}: ${result.run.error}`);
+    }
   }
 
   return {

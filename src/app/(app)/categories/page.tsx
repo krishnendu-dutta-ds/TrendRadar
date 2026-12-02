@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
 import { ALL_CATEGORIES, getCategory } from "@/lib/categories";
-import { DEFAULT_GEO, getCountry, isSupportedGeo } from "@/lib/countries";
+import { getCountry, resolveCountryGeo } from "@/lib/countries";
 import { getDashboardData } from "@/lib/data/queries";
 import { getStore } from "@/lib/store";
 
@@ -25,7 +25,7 @@ export default async function CategoriesPage({
   const params = await searchParams;
   const store = getStore();
   const settings = await store.getSettings(user.uid);
-  const geo = params.geo && isSupportedGeo(params.geo) ? params.geo.toUpperCase() : settings.defaultGeo ?? DEFAULT_GEO;
+  const geo = resolveCountryGeo(params.geo, settings.defaultGeo);
   const country = getCountry(geo);
 
   const [data, customCategories] = await Promise.all([

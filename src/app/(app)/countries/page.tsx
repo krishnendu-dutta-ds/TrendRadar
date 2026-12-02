@@ -74,7 +74,7 @@ export default async function CountriesPage() {
           <CardContent className="p-4">
             <p className="text-xs text-slate-500">Scheduled markets</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight">{scheduled.size}</p>
-            <p className="mt-1 text-[11px] text-slate-400">Via TRENDRADAR_COLLECT_GEOS each cron run</p>
+            <p className="mt-1 text-[11px] text-slate-400">Every supported feed, each cron run</p>
           </CardContent>
         </Card>
       </div>
