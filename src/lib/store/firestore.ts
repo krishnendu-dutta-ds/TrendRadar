@@ -1,4 +1,4 @@
-import type { Firestore, Query } from "firebase-admin/firestore";
+import type { DocumentData, Firestore, Query } from "firebase-admin/firestore";
 import { FieldValue } from "firebase-admin/firestore";
 
 import { filterAndSortTrends } from "./query";
@@ -32,6 +32,11 @@ import type {
 
 const TREND_SCAN_LIMIT = 600;
 const SNAPSHOT_SCAN_LIMIT = 300;
+
+function trendFromDocument(data: DocumentData): Trend {
+  const { expiresAt: _expiresAt, ...trend } = data;
+  return trend as Trend;
+}
 
 /**
  * Firestore repository. Queries intentionally avoid composite indexes:
@@ -83,7 +88,7 @@ export class FirestoreStore implements Store {
       const batch = this.db.batch();
       let updates = 0;
       for (const doc of active.docs) {
-        const trend = doc.data() as Trend;
+        const trend = trendFromDocument(doc.data());
         const snapshots = (trend.snapshots ?? []).filter((point) => new Date(point.at).getTime() >= cutoff);
         const firstDetectedAt = snapshots[0]?.at ?? trend.lastDetectedAt;
         const createdAt = new Date(trend.createdAt).getTime() >= cutoff ? trend.createdAt : firstDetectedAt;
@@ -121,13 +126,13 @@ export class FirestoreStore implements Store {
       query = query.orderBy("lastDetectedAt", "desc").limit(TREND_SCAN_LIMIT);
     }
     const snapshot = await query.get();
-    const trends = snapshot.docs.map((doc) => doc.data() as Trend);
+    const trends = snapshot.docs.map((doc) => trendFromDocument(doc.data()));
     return filterAndSortTrends(trends, filter);
   }
 
   async getTrend(id: string): Promise<Trend | null> {
     const snapshot = await this.col("trends").doc(id).get();
-    return snapshot.exists ? (snapshot.data() as Trend) : null;
+    return snapshot.exists ? trendFromDocument(snapshot.data() ?? {}) : null;
   }
 
   async saveTrend(trend: Trend): Promise<void> {

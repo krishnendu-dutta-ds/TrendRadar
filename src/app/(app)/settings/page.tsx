@@ -56,6 +56,8 @@ export default async function SettingsPage() {
                 defaultTone: settings.defaultTone,
                 defaultAudience: settings.defaultAudience,
                 defaultContentType: settings.defaultContentType,
+                defaultYoutubeCategory: settings.defaultYoutubeCategory,
+                profileLinks: settings.profileLinks,
                 emailAlerts: settings.emailAlerts,
                 weeklyDigest: settings.weeklyDigest,
                 timezone: settings.timezone,

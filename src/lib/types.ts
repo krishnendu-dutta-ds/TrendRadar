@@ -127,6 +127,13 @@ export type ContentType =
   | "article"
   | "marketing";
 
+export type ProfileLinkType = "youtube_channel" | "blog_website" | "news_page" | "social_page" | "other";
+
+export interface ProfileLink {
+  type: ProfileLinkType;
+  url: string;
+}
+
 export interface GeneratedTitle {
   text: string;
   contentType: ContentType;
@@ -238,6 +245,8 @@ export interface UserSettings {
   defaultTone: string;
   defaultAudience: string;
   defaultContentType: ContentType;
+  defaultYoutubeCategory: string;
+  profileLinks: ProfileLink[];
   emailAlerts: boolean;
   weeklyDigest: boolean;
   timezone: string;

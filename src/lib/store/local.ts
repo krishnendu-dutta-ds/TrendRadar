@@ -442,7 +442,7 @@ export class LocalStore implements Store {
 
   async getSettings(userId: string): Promise<UserSettings> {
     const db = await this.load();
-    return db.settings[userId] ?? defaultSettings(userId);
+    return { ...defaultSettings(userId), ...db.settings[userId] };
   }
 
   async saveSettings(settings: UserSettings): Promise<void> {
